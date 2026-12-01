@@ -1,7 +1,7 @@
 ﻿# Выложить сайт на тестовую ссылку: отправляет ветку main на GitHub,
 # Cloudflare сам собирает и обновляет https://iprint-site.ophrinbitrix17.workers.dev (1–3 минуты).
-# Запуск (владелец): cd "D:\!DSD\Software\Site\AGENT"; .\publish.ps1
-# Если Windows не даёт запустить скрипт: powershell -ExecutionPolicy Bypass -File .\publish.ps1
+# Запуск (владелец): cd "D:\!DSD\Software\Site\AGENT"; powershell -ExecutionPolicy Bypass -File .\publish.ps1
+# (короткий .\publish.ps1 Windows на этом компьютере блокирует — политика выполнения скриптов)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot

@@ -3,7 +3,7 @@
 Единая инструкция для агента-администратора. Сводит вместе `14` §4/§7, `10`, `CLAUDE.md` §5 и аудит `audit-0112_АДМИНИСТРИРОВАНИЕ.md`. При расхождении главнее: решения владельца (`05`) → `CLAUDE.md` → этот файл.
 
 ## 1. Правка (одна задача = одна ветка)
-1. `git -C AGENT status -sb` → должно быть `## main...origin/main` (если `ahead N` — владелец ещё не выложил: напомнить `.\publish.ps1`).
+1. `git -C AGENT status -sb` → должно быть `## main...origin/main` (если `ahead N` — владелец ещё не выложил: напомнить команду из §5).
 2. `git switch -c etap3/<кратко>` от `main` (с этапа страниц — `etap4/…` и т. д.).
 3. Где править: тексты — `site/src/content/*.json` (включая подписи интерфейса `site.json → ui`); цвета/размеры — токены `site/src/styles/themes/2026-11.css`; фото — `14` §6 + `tools/ИЗОБРАЖЕНИЯ.md`, реестр `images.json`.
 4. Если изменилось видимое содержание страницы — обновить её `updated` (`home.json meta.updated`, `pages.json <стр>.updated`) — это `lastmod` в sitemap.
@@ -33,9 +33,9 @@
 3. `git switch main; git merge --ff-only etap3/…; git branch -d etap3/…`. **Папку всегда оставлять на `main`.**
 4. Владельцу — итог блоками + команда:
 ```powershell
-cd "D:\!DSD\Software\Site\AGENT"; .\publish.ps1
+cd "D:\!DSD\Software\Site\AGENT"; powershell -ExecutionPolicy Bypass -File .\publish.ps1
 ```
-   Скрипт проверяет, что папка на `main` и ничего не потеряется, делает `git push origin main`, показывает итог. Если Windows не даёт запустить: `powershell -ExecutionPolicy Bypass -File .\publish.ps1`. Запасной вариант — `git push origin main`.
+   Скрипт проверяет, что папка на `main` и ничего не потеряется, делает `git push origin main`, показывает итог. Короткий вариант `.\publish.ps1` на этом компьютере **не работает** (политика Windows запрещает скрипты — проверено владельцем 01.12), поэтому всегда давать команду с `-ExecutionPolicy Bypass`. Запасной вариант — `git push origin main`.
 5. Агенту `git push` запрещён фильтром приложения — не обходить.
 6. Проверка после выкладки: `git fetch -q origin; git status -sb` → `## main...origin/main`; через 1–3 мин на тестовой ссылке имена `_astro/*.css` совпадают с `site/dist` (или `curl` нужного файла). Кэш браузера — совет владельцу: Ctrl+F5.
 
