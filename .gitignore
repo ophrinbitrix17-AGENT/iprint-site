@@ -11,3 +11,6 @@ site/screenshots/
 site/.wrangler/
 site/.dev.vars
 assets-inbox/*/
+
+# скриншоты макетов консилиума (пересоздаются shots/shoot.cjs)
+design/maketi-0112/shots/*.png
