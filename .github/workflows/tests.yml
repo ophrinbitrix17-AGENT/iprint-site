@@ -6,6 +6,10 @@ on:
   push:
   pull_request:
 
+# только чтение кода — тестам больше ничего не нужно (аудит 01.12.2026, п. 1.4)
+permissions:
+  contents: read
+
 jobs:
   playwright:
     runs-on: ubuntu-latest
