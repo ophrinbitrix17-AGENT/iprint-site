@@ -44,7 +44,7 @@ const address = site.address ?? `${site.city}, ${site.countryName}`;
           )}
         </dl>
         <p class="place__area">{p.labels.area}</p>
-        {site.mapUrl && <a class="btn btn--ghost place__map" href={site.mapUrl} rel="noopener">{p.labels.map}<Icon name="arrow-up-right" /></a>}
+        {site.mapUrl && <a class="btn btn--ghost place__map" href={site.mapUrl} target="_blank" rel="noopener">{p.labels.map}<Icon name="arrow-up-right" /></a>}
       </div>
       <a class="btn btn--primary cc__cta" href="/#zapyt">{p.formLink}<Icon name="arrow" /></a>
     </div>

@@ -67,9 +67,11 @@ const photo = img(data.image);
   @media (min-width: 900px) {
     /* под Hero всегда видно ≥ 200 px следующего раздела (аудит 26.11 Б7) */
     .hero { min-height: min(calc(100svh - var(--header-h) - 200px), 760px); display: flex; align-items: center; }
-    .hero__media { position: absolute; top: 0; right: 0; bottom: 0; width: 48%; aspect-ratio: auto; max-height: none; }
+    /* фото — в общей колонке сайта (правый край = край шапки), а не у края экрана: на широком экране и при уменьшении масштаба
+       отступы слева и справа растут симметрично, как у остальных блоков (владелец 01.12.2026) */
+    .hero__media { --media-k: .47; position: absolute; top: 0; bottom: 0; right: max(var(--gutter), env(safe-area-inset-right), calc((100% - var(--container)) / 2 + var(--gutter))); width: calc((min(100%, var(--container)) - 2 * var(--gutter)) * var(--media-k)); aspect-ratio: auto; max-height: none; }
     .hero__media :global(img) { object-position: var(--focus-d); }
-    .hero__media::after { background: linear-gradient(90deg, var(--bg) 0%, transparent 30%); }
+    .hero__media::after { background: linear-gradient(90deg, var(--bg) 0%, transparent 30%, transparent 72%, var(--bg) 100%); }
     .hero__body { margin: 0; padding: 96px 0; width: 100%; }
     .hero__inner { max-width: 52%; }
   }
@@ -82,7 +84,7 @@ const photo = img(data.image);
   }
   /* узкий компьютер 900–1099 (ноутбук 1366 с масштабом Windows 125–150 %): колонка текста шире, чтобы кнопка и «Що можна замовити» стояли в один ряд */
   @media (min-width: 900px) and (max-width: 1099.98px) {
-    .hero__media { width: 44%; }
+    .hero__media { --media-k: .42; }   /* 58 % текста + 42 % фото = 100 %: без нахлёста (рецензия 01.12) */
     .hero__inner { max-width: 58%; }
   }
   /* очень низкое окно компьютера (1366×768 при 150 % ≈ 910×430): под Hero виден следующий раздел */
