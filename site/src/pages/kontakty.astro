@@ -1,4 +1,5 @@
 ---
+/** «Контакти» (вариант А, владелец 01.12.2026): плитки способов связи + тёмная полоса «Виробництво» во всю ширину — адрес, график, охват, ссылка на Google Карты (без встроенной карты: скорость и сторонние cookie). */
 import Base from '../layouts/Base.astro';
 import PageHeader from '../components/PageHeader.astro';
 import Icon from '../components/Icon.astro';
@@ -8,15 +9,14 @@ import { breadcrumbs, webPage } from '../lib/schema';
 const p = pages.contacts;
 const path = `/${p.slug}/`;
 const crumbs = [{ label: site.ui.home, href: '/' }, { label: p.h1, href: path }];
-type Row = { label: string; value: string; href: string | null; icon: 'phone' | 'mail' | 'telegram' | 'instagram' | null };
+type Row = { label: string; value: string; href: string; icon: 'phone' | 'mail' | 'telegram' | 'instagram' };
 const rows = [
   { label: p.labels.phone, value: site.phoneDisplay, href: `tel:${site.phone}`, icon: 'phone' },
   { label: p.labels.email, value: site.email, href: `mailto:${site.email}`, icon: 'mail' },
   site.telegram ? { label: p.labels.telegram, value: String(site.telegram).replace(/^https?:\/\/t\.me\//, '@'), href: site.telegram, icon: 'telegram' } : null,
   site.instagram ? { label: p.labels.instagram, value: 'Instagram', href: site.instagram, icon: 'instagram' } : null,
-  { label: p.labels.city, value: `${site.city}, ${site.countryName}`, href: null, icon: null },
-  site.hours ? { label: p.labels.hours, value: site.hours, href: null, icon: null } : null,
 ].filter(Boolean) as Row[];
+const address = site.address ?? `${site.city}, ${site.countryName}`;
 ---
 <Base title={p.title} description={p.description} schema={[webPage('ContactPage', path, p.h1, p.description, p.updated), breadcrumbs(crumbs)]}>
   <PageHeader crumbs={crumbs} h1={p.h1} lead={p.lead} updated={p.updated} />
@@ -26,12 +26,26 @@ const rows = [
         {rows.map((r) => (
           <div class="cc">
             <dt class="cc__label">{r.label}</dt>
-            <dd class="cc__value">{r.href
-              ? <a href={r.href} rel={r.href.startsWith('http') ? 'noopener' : undefined}>{r.icon && <Icon name={r.icon} />}{r.value}</a>
-              : <span>{r.value}</span>}</dd>
+            <dd class="cc__value"><a href={r.href} rel={r.href.startsWith('http') ? 'noopener' : undefined}><Icon name={r.icon} />{r.value}</a></dd>
           </div>
         ))}
       </dl>
+      <div class="place stage">
+        <dl class="place__info">
+          <div>
+            <dt class="cc__label">{p.labels.address}</dt>
+            <dd class="place__addr"><Icon name="pin" /><span>{address}{p.labels.formerAddress && <span class="place__former">{p.labels.formerAddress}</span>}</span></dd>
+          </div>
+          {site.hours && (
+            <div>
+              <dt class="visually-hidden">{p.labels.hours}</dt>
+              <dd class="place__line"><Icon name="clock" /><span>{site.hours}</span></dd>
+            </div>
+          )}
+        </dl>
+        <p class="place__area">{p.labels.area}</p>
+        {site.mapUrl && <a class="btn btn--ghost place__map" href={site.mapUrl} rel="noopener">{p.labels.map}<Icon name="arrow-up-right" /></a>}
+      </div>
       <a class="btn btn--primary cc__cta" href="/#zapyt">{p.formLink}<Icon name="arrow" /></a>
     </div>
   </div>
@@ -41,10 +55,33 @@ const rows = [
   .cc { padding: 18px 20px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--card-line); }
   .cc__label { font-size: var(--fs-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: var(--fw-bold); }
   .cc__value { margin: 6px 0 0; font-size: var(--fs-accent); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
-  .cc__value a, .cc__value span { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); }
+  .cc__value a { display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); }
   .cc__value a:hover { color: var(--accent-ink); }
-  .cc__value :global(svg) { width: 22px; height: 22px; flex: none; }
-  .cc__cta { margin-top: 28px; }
-  @media (min-width: 700px) { .contacts { grid-template-columns: repeat(2, 1fr); } }
+  .cc__value :global(svg), .place :global(svg) { width: 22px; height: 22px; flex: none; }
+
+  /* «Виробництво» — тёмная сцена во всю ширину сетки: убирает «сироту» 3+1 */
+  .place { display: grid; gap: 14px; margin-top: 12px; padding: 22px 20px; border-radius: var(--radius-m); background: var(--bg); color: var(--text); border: 1px solid var(--card-line); }
+  .place__info { display: grid; gap: 10px; margin: 0; }
+  .place__info dd { margin: 0; }
+  .place__info .place__addr { margin-top: 6px; display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-accent); font-weight: var(--fw-bold); }
+  .place__addr :global(svg) { color: var(--accent); margin-top: .1em; }
+  .place__former { display: block; margin-top: 2px; font-size: var(--fs-small); font-weight: 400; color: var(--muted); }   /* старое название — людям и навигаторам: так улица подписана в Google-профиле */
+  .place__line { display: flex; align-items: center; gap: 10px; font-weight: var(--fw-bold); }
+  .place__line :global(svg) { color: var(--muted); }
+  .place__area { color: var(--muted); }
+  .place__map { justify-self: stretch; }
+  .cc__cta { margin-top: 28px; width: 100%; }   /* телефон: главная кнопка не уже второстепенной */
+  /* тёмная тема: полоса не сливается с фоном страницы (рецензия дизайна 01.12) */
+  :root[data-theme="dark"] .place { background: var(--surface); }
+  @media (min-width: 700px) {
+    .contacts { grid-template-columns: repeat(2, 1fr); }
+    .cc__cta { width: auto; }
+  }
+  @media (min-width: 900px) {
+    .place { grid-template-columns: 1fr auto; align-items: center; column-gap: 28px; }
+    .place__area { grid-column: 1; }
+    .place__map { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+  }
+  @media (min-width: 700px) and (max-width: 899px) { .cc:last-child:nth-child(odd) { grid-column: 1 / -1; } }   /* 2 колонки: нечётная последняя плитка — во всю ширину, без «сироты» */
   @media (min-width: 900px) { .contacts { grid-template-columns: repeat(3, 1fr); } }
 </style>

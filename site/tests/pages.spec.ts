@@ -35,6 +35,30 @@ test.describe('Внутренние страницы', () => {
     await expect(page).toHaveURL(/\/kontakty\/$/);
   });
 
+  test('«Контакти»: адрес, график и ссылка на карту (решение 01.12.2026)', async ({ page }) => {
+    await page.goto('/kontakty/');
+    const place = page.locator('.place');
+    await expect(place).toContainText('Праведників Світу, 1');
+    await expect(place).toContainText('9:00–18:00');
+    await expect(place.locator('a[href^="https://maps.google.com/"]')).toHaveCount(1);
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}');
+    const org = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'LocalBusiness');
+    expect(org.address.streetAddress).toContain('Праведників Світу');
+    expect(String(org.hasMap).startsWith('https://maps.google.com/')).toBe(true);
+    expect(org.openingHoursSpecification.opens).toBe('09:00');
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sw).toBeLessThanOrEqual(0);
+  });
+
+  test('«Про компанію»: справка «параметр — значення» с адресом из site.json', async ({ page }) => {
+    await page.goto('/pro-kompaniiu/');
+    const facts = page.locator('.cs__facts');
+    await expect(facts).toBeVisible();
+    await expect(facts).toContainText('Айпринт');
+    await expect(facts).toContainText('Праведників Світу, 1');
+    await expect(page.locator('.ph')).not.toContainText('ДОРАБОТАТЬ');
+  });
+
   test('ссылка на политику есть в форме и в подвале', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.lead-form__consent a')).toHaveAttribute('href', '/polityka-konfidentsiinosti/');

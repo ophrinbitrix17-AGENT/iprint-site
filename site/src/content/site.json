@@ -14,8 +14,15 @@
   "_emailTodo": "ДОРАБОТАТЬ: заменить на office@iprint.com.ua, когда почта на новом домене будет создана",
   "telegram": "https://t.me/iprintmanager",
   "instagram": null,
-  "hours": null,
-  "address": null,
+  "hours": "Пн–Пт, 9:00–18:00",
+  "openingHours": { "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "09:00", "closes": "18:00" },
+  "address": "вул. Праведників Світу, 1, Одеса",
+  "_addressNote": "Текст — новое название улицы (переименована ~2023); в Google-профиле ещё «Червонослобідська, 1/12» — ссылка на карту ведёт туда (владелец 01.12.2026)",
+  "streetAddress": "вул. Праведників Світу, 1",
+  "postalCode": "65006",
+  "region": "Одеська область",
+  "altName": "Айпринт",
+  "mapUrl": "https://maps.google.com/?cid=12359315846586127598",
   "themeColors": {
     "light": "#F5F3EE",
     "dark": "#161513"

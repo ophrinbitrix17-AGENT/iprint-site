@@ -1,7 +1,8 @@
 ---
-/** Текстовые разделы страницы из данных: заголовок H2 + абзацы и/или список. listFrom — список из карточек главной (услуги/технологии). */
+/** Текстовые разделы страницы из данных: заголовок H2 + справка «параметр — значение» (facts) и/или абзацы и/или список. listFrom — список из карточек главной (услуги/технологии). */
 import home from '../content/home.json';
-interface Section { h2: string; paragraphs?: string[]; list?: string[]; listFrom?: string }
+import site from '../content/site.json';
+interface Section { h2: string; facts?: { label: string; value?: string; from?: 'address' }[]; paragraphs?: string[]; list?: string[]; listFrom?: string }
 interface Props { sections: Section[] }
 const { sections } = Astro.props;
 const fromHome = (k?: string) => {
@@ -9,10 +10,11 @@ const fromHome = (k?: string) => {
   return cards.map((c) => (c.text ? `${c.title} — ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}.` : c.title));
 };
 ---
-<div class="cs">
+<div class="cs" style={`--text-rows:${Math.max(1, sections.filter((x) => !x.facts).length)};--facts-span:${Math.max(1, sections.filter((x) => !x.facts).length) + 1}`}>
   {sections.map((s) => (
-    <section class="cs__s">
+    <section class:list={['cs__s', s.facts && 'cs__s--facts']}>
       <h2 class="cs__h2">{s.h2}</h2>
+      {s.facts && <dl class="cs__facts">{s.facts.map((x) => <div class="cs__fact"><dt>{x.label}</dt><dd>{x.from ? site[x.from] : x.value}</dd></div>)}</dl>}
       {s.paragraphs?.map((p) => <p>{p}</p>)}
       {(s.list || s.listFrom) && <ul class="cs__list" role="list">{(s.list ?? fromHome(s.listFrom)).map((li) => <li>{li}</li>)}</ul>}
     </section>
@@ -21,9 +23,23 @@ const fromHome = (k?: string) => {
 
 <style>
   .cs { display: grid; gap: 36px; max-width: 72ch; }
+  .cs__s p { max-width: 62ch; }   /* строка ≤ ~65 знаков (Б1 §4) */
+  /* компьютер: справка — правой колонкой рядом с текстом, без пустой правой половины (рецензия дизайна 01.12) */
+  @media (min-width: 1100px) {
+    .cs:has(.cs__s--facts) { max-width: none; grid-template-columns: minmax(0, 62ch) minmax(340px, 1fr); grid-template-rows: repeat(var(--text-rows), auto) 1fr; column-gap: 64px; align-items: start; }
+    .cs__s { grid-column: 1; }
+    .cs__s--facts { grid-column: 2; grid-row: 1 / span var(--facts-span);   /* текстовые строки + последняя 1fr: лишняя высота справки уходит вниз, ритм разделов слева ровный (перепроверка 01.12) */ position: sticky; top: calc(var(--header-h) + 24px); }
+  }
   .cs__h2 { font-size: var(--fs-h2-sm); font-weight: var(--fw-black); letter-spacing: -.01em; line-height: 1.15; margin-bottom: 12px; }
   .cs__s p + p { margin-top: 12px; }
   .cs__list { display: grid; gap: 10px; list-style: none; }
   .cs__list li { position: relative; padding-left: 22px; }
   .cs__list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--muted); }
+  /* справка для людей и ИИ: строки «параметр — значение», без крупных цифр-счётчиков (консилиум 01.12.2026) */
+  .cs__facts { margin: 4px 0 0; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--card-line); padding: 4px 20px; }
+  .cs__fact { display: grid; gap: 2px; padding: 12px 0; }
+  .cs__fact + .cs__fact { border-top: 1px solid var(--line); }
+  .cs__fact dt { color: var(--muted); font-size: var(--fs-small); }
+  .cs__fact dd { margin: 0; font-weight: var(--fw-bold); }
+  @media (min-width: 700px) { .cs__fact { grid-template-columns: 11rem 1fr; gap: 16px; } .cs__facts { padding: 4px 28px; } }
 </style>
