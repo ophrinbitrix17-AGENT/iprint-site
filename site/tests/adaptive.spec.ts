@@ -5,6 +5,9 @@ import { test, expect, type Browser } from '@playwright/test';
  * Размеры — CSS-пиксели окна браузера без панелей. Ноутбук 1366×768 с масштабом Windows 125 % ≈ 1093×530, 150 % ≈ 910×430:
  * на нём владелец увидел «мобильную» версию (порог компьютера был 1100 px, теперь 900 px).
  */
+/** Технологии: число карточек кратно 3 (и не кратно 4) — сетка по 3 с 700 px (CardGrid, решение 01.12.2026). */
+const techBy3 = (n: number) => n % 3 === 0 && n % 4 !== 0;
+
 const SCREENS = [
   { name: 'телефон 390×844', w: 390, h: 844, dsf: 3, kind: 'phone' },
   { name: 'планшет 768×1024', w: 768, h: 1024, dsf: 2, kind: 'tablet' },
@@ -60,13 +63,13 @@ test.describe('Адаптация на базовых экранах', () => {
         expect(m.burger).toBe(false);
         expect(m.photoBeside, 'фото Hero справа от текста').toBe(true);
         expect(m.heroBottom, 'Hero не занимает весь экран: ниже виден следующий раздел').toBeLessThanOrEqual(s.h - 40);
-        expect(m.tech.inFirstRow, 'технологии — все в ряд').toBe(Math.min(m.tech.count, 4));
+        expect(m.tech.inFirstRow, 'технологии — все в ряд (кратно 3 — по 3)').toBe(techBy3(m.tech.count) ? 3 : Math.min(m.tech.count, 4));
         expect(m.products.inFirstRow, 'услуги — по 3 в ряд').toBe(Math.min(m.products.count, 3));
         // «без ризиків»: все в ряд с 1000 px, на 900–999 — 2×2; «сирота» 3+1 недопустима
         expect(m.steps.inFirstRow, '«без ризиків» — в ряд или 2×2').toBe(s.w >= 1000 ? Math.min(m.steps.count, 4) : 2);
       } else if (s.kind === 'tablet') {
         expect(m.burger).toBe(true);
-        expect(m.tech.inFirstRow).toBe(2);
+        expect(m.tech.inFirstRow, 'технологии: кратно 3 — по 3, иначе по 2').toBe(techBy3(m.tech.count) ? 3 : 2);
         expect(m.products.inFirstRow).toBe(2);
         expect(m.steps.inFirstRow).toBe(2);
       } else {

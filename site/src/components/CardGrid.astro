@@ -4,10 +4,13 @@ import Card from './Card.astro';
 type CardData = { title: string; text?: string; image?: string | null; imageAlt?: string; placeholder?: string; href?: string | null };
 interface Props { data: { id?: string; eyebrow?: string; title: string; cards: CardData[] }; variant: 'tech' | 'products'; alt?: boolean; }
 const { data, variant, alt = false } = Astro.props;
+// технологии: число карточек кратно 3 (и не кратно 4: 3, 6, 9…) — по 3 в ряд с 700 px, без «сирот»; иначе 2 колонки (700–899) и 4 в ряд (с 900)
+const n = data.cards.length;
+const tech3 = variant === 'tech' && n % 3 === 0 && n % 4 !== 0;
 // 1100px здесь — не порог раскладки (он 900px), а ширина, с которой размер карточки упирается в max-width контейнера
-const sizes = variant === 'tech'
-  ? '(min-width: 1100px) 300px, (min-width: 900px) 25vw, (min-width: 700px) 50vw, 104px'
-  : '(min-width: 1100px) 400px, (min-width: 900px) 34vw, 104px';
+const sizes = variant !== 'tech' || tech3
+  ? `(min-width: 1100px) 400px, ${tech3 ? '(min-width: 700px)' : '(min-width: 900px)'} 34vw, 104px`
+  : '(min-width: 1100px) 300px, (min-width: 900px) 25vw, (min-width: 700px) 50vw, 104px';
 const titleId = `${data.id ?? variant}-title`;
 ---
 <section class:list={['section', { 'section--alt': alt }]} id={data.id} aria-labelledby={titleId}>
@@ -16,7 +19,7 @@ const titleId = `${data.id ?? variant}-title`;
       {data.eyebrow && <p class="eyebrow"><span>{data.eyebrow}</span></p>}
       <h2 class="h2" id={titleId}>{data.title}</h2>
     </hgroup>
-    <ul class:list={['grid', `grid--${variant}`]} role="list">
+    <ul class:list={['grid', `grid--${variant}`, { 'grid--c3': tech3 }]} role="list">
       {data.cards.map((c) => <li class="grid__item"><Card {...c} sizes={sizes} /></li>)}
     </ul>
   </div>
@@ -42,9 +45,10 @@ const titleId = `${data.id ?? variant}-title`;
 
   @media (min-width: 700px) {
     .grid--tech, .grid--products { grid-template-columns: 1fr 1fr; }
+    .grid--tech.grid--c3 { grid-template-columns: repeat(3, 1fr); }   /* технологии кратно 3 — по 3 в ряд и на планшете, и на компьютере */
   }
   @media (min-width: 900px) {
-    .grid--tech { grid-template-columns: repeat(4, 1fr); }
+    .grid--tech { grid-template-columns: repeat(4, 1fr); }   /* .grid--c3 (выше, два класса) сильнее — остаётся 3 колонки */
   }
   /* большие карточки: фото в белом поле, как в паспарту, — разные кадры читаются одной серией (решение 27.11) */
   @media (min-width: 700px) {
