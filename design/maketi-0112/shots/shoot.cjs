@@ -2,7 +2,7 @@
 const path = require('path');
 const { chromium } = require(path.resolve(__dirname, '../../../site/node_modules/playwright'));
 const dir = path.resolve(__dirname, '..');
-const all = ['index','tekhnolohiia-shovkotrafaret','posluha','dovidnyk-rozdil','dovidnyk-hub','keis','khaby'];
+const all = ['dovidnyk3-hub','dovidnyk3-sposoby-druku','dovidnyk3-shovkotrafaret','dovidnyk3-birky-ta-strichky','dovidnyk3-slovnyk'];
 const list = process.argv.slice(2).length ? process.argv.slice(2) : all;
 (async () => {
   const b = await chromium.launch();

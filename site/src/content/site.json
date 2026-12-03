@@ -37,12 +37,12 @@
       "href": "/#tekhnolohii"
     },
     {
-      "label": "Підтримка",
+      "label": "Довідник",
+      "href": "/dovidnyk/"
+    },
+    {
+      "label": "Компанія",
       "children": [
-        {
-          "label": "Довідник",
-          "href": null
-        },
         {
           "label": "Про компанію",
           "href": "/pro-kompaniiu/"

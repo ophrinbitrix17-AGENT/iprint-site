@@ -1,0 +1,272 @@
+---
+/**
+ * Каркас страниц Довідника: слева — постоянная навигация-дерево (разделы → вопросы, Словник),
+ * справа — шапка страницы и содержимое. На телефоне дерево открывается кнопкой «Зміст Довідника».
+ * Решение владельца 03.12.2026: «библиотечная» навигация слева, видна всегда; лёгкая анимация допустима.
+ */
+import Base from '../layouts/Base.astro';
+import Icon from './Icon.astro';
+import site from '../content/site.json';
+import { sections, meta, qWord } from '../lib/dovidnyk';
+
+interface Crumb { label: string; href: string }
+interface Props {
+  title: string; description: string; schema?: Record<string, unknown>[];
+  crumbs: Crumb[]; h1: string; leadHtml?: string; icon?: string;
+  current: string;            // 'hub' | slug раздела | 'slovnyk'
+  ogType?: string;
+}
+const { title, description, schema = [], crumbs, h1, leadHtml, icon, current, ogType } = Astro.props;
+const ui = meta.ui;
+const date = new Date(meta.updated).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const bySlug = Object.fromEntries(sections.map((s) => [s.slug, s]));
+const curSection = bySlug[current];
+const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slovnyk.nav : meta.hub.nav;
+---
+<Base title={title} description={description} schema={schema} ogType={ogType}>
+  <div class="dv wrap">
+    <aside class="dv-side">
+      <a class="skip-link" href="#dv-content">{ui.skipToText}</a>
+      <div class="dv-drawer" data-dv-drawer>
+        <button class="dv-drawer__btn" type="button" aria-expanded="false" aria-controls="dv-nav">
+          <Icon name="menu" class="dv-drawer__ico" />
+          <span class="dv-drawer__txt"><b>{ui.contents}</b><span data-dv-current>{curLabel}</span></span>
+          <Icon name="chevron" class="dv-drawer__chev" />
+        </button>
+        <nav class="dv-nav" id="dv-nav" aria-label={ui.navLabel}>
+          <a class:list={['dv-nav__home', { 'is-cur': current === 'hub' }]} href="/dovidnyk/" aria-current={current === 'hub' ? 'page' : undefined}>
+            <Icon name="grid" class="dv-ico" /><span>{meta.hub.nav}</span><small>{ui.navAll}</small>
+          </a>
+          {meta.groups.map((g) => (
+            <div class="dv-nav__group">
+              <p class="dv-nav__glabel">{g.label}</p>
+              {g.sections.map((slug) => {
+                const s = bySlug[slug];
+                if (!s) return null;
+                const isCur = slug === current;
+                return (
+                  <div class:list={['dv-nav__sec', { 'is-cur': isCur, 'is-open': isCur }]}>
+                    <div class="dv-nav__row">
+                      <a class="dv-nav__seclink" href={`/dovidnyk/${s.slug}/`} aria-current={isCur ? 'page' : undefined}>
+                        <Icon name={s.icon as any} class="dv-ico" /><span>{s.nav}</span>
+                        <span class="dv-nav__cnt" aria-label={qWord(s.questions.length)}>{s.questions.length}</span>
+                      </a>
+                      <button class="dv-nav__tog" type="button" aria-expanded={isCur ? 'true' : 'false'} aria-controls={`dvq-${s.slug}`} aria-label={`${s.nav}: ${ui.toggle}`}>
+                        <Icon name="chevron" class="dv-nav__chev" />
+                      </button>
+                    </div>
+                    <ol class="dv-nav__qs" id={`dvq-${s.slug}`} role="list">
+                      {s.questions.map((q) => (
+                        <li><a href={`/dovidnyk/${s.slug}/#${q.id}`} data-q={isCur ? q.id : undefined}>{q.title}</a></li>
+                      ))}
+                    </ol>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          <a class:list={['dv-nav__home', 'dv-nav__gloss', { 'is-cur': current === 'slovnyk' }]} href="/dovidnyk/slovnyk/" aria-current={current === 'slovnyk' ? 'page' : undefined}>
+            <Icon name="book" class="dv-ico" /><span>{meta.slovnyk.nav}</span>
+          </a>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="dv-main" id="dv-content" tabindex="-1">
+      <header class="dv-head">
+        <nav class="crumbs" aria-label={site.ui.breadcrumbs}>
+          <ol role="list">
+            {crumbs.map((c, i) => <li>{i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>)}
+          </ol>
+        </nav>
+        {icon && <span class="dv-head__ico"><Icon name={icon as any} /></span>}
+        <h1 class="h1 dv-head__h1">{h1}</h1>
+        {leadHtml && <div class="dv-lead" set:html={leadHtml} />}
+        <p class="dv-head__meta">
+          <span>{meta.author.name}</span>
+          <span>{site.ui.updated}: <time datetime={meta.updated}>{date}</time></span>
+        </p>
+        {meta.draft && <p class="dv-draft">{ui.draftNote}</p>}
+      </header>
+      <slot />
+    </div>
+  </div>
+</Base>
+
+<script>
+  // Текущий вопрос в навигации подсвечивается при прокрутке; на телефоне его название — на кнопке «Зміст».
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.dv-nav a[data-q]')];
+  const label = document.querySelector<HTMLElement>('[data-dv-current]');
+  const drawer = document.querySelector<HTMLElement>("[data-dv-drawer]");
+  const btn = drawer?.querySelector<HTMLButtonElement>(".dv-drawer__btn");
+  const wide = window.matchMedia("(min-width: 1024px)");
+  const setOpen = (open: boolean) => { drawer?.classList.toggle("is-open", open); btn?.setAttribute("aria-expanded", String(open)); document.body.classList.toggle("menu-open", open && !wide.matches); };   // нижняя панель прячется, пока открыт список (как у главного меню)
+  btn?.addEventListener("click", () => setOpen(!drawer!.classList.contains("is-open")));
+  drawer?.querySelector(".dv-nav")?.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("a") && !wide.matches) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawer?.classList.contains("is-open")) { setOpen(false); btn?.focus(); } });
+  if (links.length) {
+    const byId = new Map(links.map((a) => [a.dataset.q!, a]));
+    const qs = [...document.querySelectorAll<HTMLElement>(".dv-q")];
+    let cur = "";
+    const setCur = (id: string) => {
+      if (id === cur) return; cur = id;
+      links.forEach((a) => { const on = a.dataset.q === id; a.classList.toggle("is-active", on); if (on) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+      const a = byId.get(id);
+      if (a) { if (label) label.textContent = a.textContent ?? ""; if (wide.matches) a.scrollIntoView({ block: "nearest" }); }
+    };
+    // текущий вопрос — последний, чей заголовок уже прошёл верхнюю треть экрана
+    const pick = () => { const y = window.innerHeight * 0.3; let id = qs[0]?.id ?? ""; for (const q of qs) { if (q.getBoundingClientRect().top <= y) id = q.id; else break; } setCur(id); };
+    let raf = 0;
+    window.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(pick); }, { passive: true });
+    window.addEventListener("hashchange", () => requestAnimationFrame(pick));
+    pick();
+  }
+  // разделы в дереве разворачиваются кнопкой-стрелкой
+  document.querySelectorAll<HTMLButtonElement>(".dv-nav__tog").forEach((t) => t.addEventListener("click", () => {
+    const sec = t.closest(".dv-nav__sec"); const open = !sec?.classList.contains("is-open");
+    sec?.classList.toggle("is-open", open); t.setAttribute("aria-expanded", String(open));
+  }));
+  // кнопка «посилання» — копирует адрес ответа
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const url = new URL(`#${b.dataset.copy}`, location.href).href;
+    try { await navigator.clipboard.writeText(url); b.classList.add('is-done'); setTimeout(() => b.classList.remove('is-done'), 1600); } catch { location.hash = b.dataset.copy!; }
+  }));
+</script>
+
+<style is:global>
+  .dv { display: block; padding-block: 16px 0; }
+  .dv-main { min-width: 0; }
+  .dv-main:focus { outline: none; }
+  .dv-side { position: sticky; top: var(--header-h); z-index: 20; margin-inline: calc(-1 * var(--gutter)); background: var(--bg); border-bottom: 1px solid var(--line); }
+
+  /* --- телефон и планшет: кнопка «Зміст Довідника» */
+  .dv-drawer__btn { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px var(--gutter); cursor: pointer; list-style: none; }
+  .dv-drawer:not(.is-open) > .dv-nav { display: none; }
+  .dv-drawer__ico, .dv-drawer__chev { width: 22px; height: 22px; flex: none; }
+  .dv-drawer__chev { margin-left: auto; transition: transform var(--t-mid) var(--ease); }
+  .dv-drawer.is-open .dv-drawer__chev { transform: rotate(180deg); }
+  .dv-drawer__txt { display: grid; min-width: 0; line-height: 1.25; }
+  .dv-drawer__txt b { font-size: var(--fs-small); color: var(--muted); font-weight: var(--fw-semi); }
+  .dv-drawer__txt span { font-weight: var(--fw-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dv-drawer > .dv-nav { max-height: calc(100svh - var(--header-h) - 56px); overflow-y: auto; overscroll-behavior: contain; padding: 4px var(--gutter) 20px; border-top: 1px solid var(--line); }
+
+  /* --- дерево */
+  .dv-ico { width: 20px; height: 20px; flex: none; color: var(--accent-ink); }
+  .dv-nav { display: grid; gap: 6px; font-size: var(--fs-ui); }
+  .dv-nav__home { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 10px; border-radius: 10px; font-weight: var(--fw-bold); transition: background var(--t-fast) var(--ease); }
+  .dv-nav__home small { margin-left: auto; color: var(--muted); font-weight: var(--fw-medium); font-size: var(--fs-small); }
+  .dv-nav__home:hover, .dv-nav__seclink:hover, .dv-nav__tog:hover { background: var(--surface); }
+  .dv-nav__home.is-cur { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+  .dv-nav__glabel { margin: 14px 10px 4px; font-size: var(--fs-tag); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: var(--fw-bold); }
+  .dv-nav__row { display: flex; align-items: center; gap: 2px; }
+  .dv-nav__seclink { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 0 10px; border-radius: 10px; font-weight: var(--fw-bold); transition: background var(--t-fast) var(--ease); }
+  .dv-nav__seclink > span:first-of-type { flex: 1; min-width: 0; }
+  .dv-nav__sec.is-cur .dv-nav__seclink { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+  .dv-nav__tog { flex: none; display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+  .dv-nav__sec:not(.is-open) > .dv-nav__qs { display: none; }
+  .dv-nav__cnt { min-width: 24px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bg-alt); color: var(--muted); font-size: 12px; font-weight: var(--fw-bold); display: inline-grid; place-items: center; }
+  .dv-nav__chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform var(--t-mid) var(--ease); }
+  .dv-nav__sec.is-open .dv-nav__chev { transform: rotate(180deg); }
+  .dv-nav__qs { list-style: none; margin: 2px 0 8px 19px; padding-left: 12px; border-left: 2px solid var(--line); display: grid; }
+  .dv-nav__sec.is-open .dv-nav__qs { animation: dv-drop var(--t-mid) var(--ease); }
+  .dv-nav__qs a { position: relative; display: block; padding: 7px 8px; border-radius: 8px; line-height: 1.35; color: var(--muted); transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+  .dv-nav__qs a:hover { color: var(--text); background: var(--surface); }
+  .dv-nav__qs a.is-active { color: var(--text); font-weight: var(--fw-semi); background: var(--surface); }
+  .dv-nav__qs a.is-active::before { content: ""; position: absolute; left: -15px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .dv-nav__gloss { margin-top: 10px; border-top: 1px solid var(--line); border-radius: 0; padding-top: 6px; }
+  @keyframes dv-drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+  /* --- шапка страницы */
+  .dv-head { padding: 20px 0 8px; }
+  .dv-head .crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
+  .dv-head .crumbs li + li::before { content: "/"; margin-right: 4px; color: var(--line-strong); }
+  .dv-head .crumbs a { display: inline-flex; align-items: center; min-height: var(--tap); text-decoration: underline; text-underline-offset: 3px; }
+  .dv-head .crumbs span { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .dv-head__ico { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-top: 8px; border-radius: 14px; background: var(--graphite); color: var(--lime-dark); }
+  .dv-head__ico svg { width: 26px; height: 26px; }
+  .dv-head__h1 { margin-top: 12px; font-size: var(--fs-h1-page); max-width: 22ch; }
+  .dv-lead { margin-top: 14px; max-width: 68ch; font-size: var(--fs-lead); color: var(--muted); }
+  .dv-lead p + p { margin-top: 10px; font-size: var(--fs-body); }
+  .dv-lead .dv-table { font-size: var(--fs-body); color: var(--text); }
+  .dv-head__meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; font-size: var(--fs-small); color: var(--muted); }
+  .dv-draft { margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--bg-alt); font-size: var(--fs-small); color: var(--muted); max-width: 68ch; }
+
+  /* --- вопросы */
+  .dv-q { padding: 28px 0 8px; border-top: 1px solid var(--line); scroll-margin-top: calc(var(--header-h) + 72px); max-width: 76ch; }
+  .dv-q__head { display: flex; align-items: flex-start; gap: 12px; }
+  .dv-q__num { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; margin-top: 2px; border-radius: 50%; background: var(--bg-alt); font-weight: var(--fw-bold); font-size: var(--fs-small); color: var(--muted); }
+  .dv-q h2 { font-size: var(--fs-h2-sm); line-height: 1.2; font-weight: var(--fw-black); letter-spacing: -0.01em; text-wrap: balance; flex: 1; }
+  .dv-copy { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; transition: color var(--t-fast), border-color var(--t-fast); }
+  .dv-copy:hover { color: var(--text); border-color: var(--line-strong); }
+  .dv-copy svg { width: 18px; height: 18px; }
+  .dv-copy .dv-copy__ok { display: none; }
+  .dv-copy.is-done { color: var(--accent-ink); border-color: var(--accent); }
+  .dv-copy.is-done .dv-copy__ok { display: block; } .dv-copy.is-done .dv-copy__link { display: none; }
+  .dv-body { margin-top: 14px; }
+  .dv-body > * + * { margin-top: 14px; }
+  .dv-body ul, .dv-body ol { padding-left: 22px; display: grid; gap: 6px; }
+  .dv-body li::marker { color: var(--accent-ink); font-weight: var(--fw-bold); }
+  .dv-h3 { font-size: var(--fs-h3); font-weight: var(--fw-bold); margin-top: 22px !important; }
+  .dv-note { font-size: var(--fs-small); color: var(--muted); }
+  .dv-short { padding: 16px 18px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); box-shadow: inset 4px 0 0 var(--accent); }
+  .dv-short__label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: var(--fs-tag); letter-spacing: .08em; text-transform: uppercase; font-weight: var(--fw-bold); color: var(--accent-ink); }
+  .dv-short__label svg { width: 15px; height: 15px; fill: var(--accent); stroke: var(--accent-ink); stroke-width: 1.5; stroke-linejoin: round; }
+  .dv-short p:last-child { font-weight: var(--fw-semi); }
+  mark.todo { background: var(--todo-bg); color: var(--todo-fg); border: 1px dashed var(--todo-line); border-radius: 4px; padding: 0 4px; font-size: .85em; font-weight: var(--fw-semi); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+  .dv-table { overflow-x: auto; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface); }
+  .dv-table:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .dv-table table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); line-height: 1.45; }
+  .dv-table th, .dv-table td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .dv-table thead th { background: var(--graphite); color: var(--on-graphite); font-weight: var(--fw-semi); }
+  .dv-table tbody th { background: var(--bg-alt); font-weight: var(--fw-semi); min-width: 9em; }
+  .dv-table tbody tr:last-child > * { border-bottom: 0; }
+  .dv-table tbody tr { transition: background var(--t-fast) var(--ease); }
+  .dv-table tbody tr:hover td { background: var(--bg); }
+  @media (max-width: 699px) { .dv-table table { min-width: 560px; } }
+
+  .dv-see { margin-top: 18px !important; }
+  .dv-see__label { font-size: var(--fs-small); color: var(--muted); font-weight: var(--fw-semi); margin-bottom: 6px; }
+  .dv-see ul { list-style: none; padding: 0 !important; display: flex !important; flex-wrap: wrap; gap: 8px !important; }
+  .dv-see__link { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 6px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); font-size: var(--fs-small); font-weight: var(--fw-semi); line-height: 1.3; transition: border-color var(--t-fast) var(--ease); }
+  .dv-see__link svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-mid) var(--ease); color: var(--accent-ink); }
+  .dv-see__link:hover { border-color: var(--line-strong); }
+  .dv-see__link:hover svg { transform: translateX(4px); }
+
+  .dv-illus { display: grid; gap: 14px; }
+  .dv-illus figure { margin: 0; border-radius: var(--radius-m); overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+  .dv-illus svg { display: block; width: 100%; height: auto; }
+  .dv-illus figcaption { padding: 10px 14px 12px; font-size: var(--fs-small); color: var(--muted); }
+  .dv-illus figcaption strong { display: block; color: var(--text); font-size: var(--fs-body); }
+  @media (min-width: 600px) { .dv-illus { grid-template-columns: 1fr 1fr; } }
+
+  .dv-end { margin: 36px 0 0; display: grid; gap: 12px; max-width: 76ch; }
+  .dv-pn { display: grid; gap: 12px; }
+  .dv-pn a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface); transition: border-color var(--t-fast) var(--ease); }
+  .dv-pn a:hover { border-color: var(--line-strong); }
+  .dv-pn small { display: block; color: var(--muted); font-size: var(--fs-small); }
+  .dv-pn b { display: block; }
+  .dv-pn svg { width: 20px; height: 20px; flex: none; color: var(--accent-ink); transition: transform var(--t-mid) var(--ease); }
+  .dv-pn .dv-pn__next { justify-content: space-between; text-align: right; }
+  .dv-pn .dv-pn__next:hover svg { transform: translateX(4px); }
+  .dv-pn .dv-pn__prev svg { transform: rotate(180deg); }
+  .dv-pn .dv-pn__prev:hover svg { transform: rotate(180deg) translateX(4px); }
+  @media (min-width: 700px) { .dv-pn { grid-template-columns: 1fr 1fr; } .dv-pn__next { grid-column: 2; } }
+  .dv-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 20px; border-radius: var(--radius-m); background: var(--graphite); color: var(--on-graphite); }
+  .dv-cta p { flex: 1 1 260px; }
+  .dv-cta .btn { background: var(--lime-dark); color: var(--graphite); }
+
+  /* --- компьютер: дерево слева, всегда на экране */
+  @media (min-width: 1024px) {
+    .dv { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 48px; align-items: start; padding-top: 32px; }
+    .dv-side { top: calc(var(--header-h) + 16px); margin: 0 0 0 -6px; padding-left: 6px; border: 0; max-height: calc(100vh - var(--header-h) - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; }
+    .dv-drawer__btn { display: none; }
+    .dv-drawer > .dv-nav { display: grid !important; max-height: none; overflow: visible; padding: 0 0 24px; border: 0; }
+    .dv-head { padding-top: 0; }
+  }
+  @media (min-width: 1280px) { .dv { grid-template-columns: 300px minmax(0, 1fr); gap: 64px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .dv-nav__sec.is-open .dv-nav__qs { animation: none; }
+    .dv-see__link svg, .dv-pn svg, .dv-drawer__chev, .dv-nav__chev { transition: none; }
+  }
+</style>

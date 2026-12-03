@@ -3,10 +3,13 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import home from './src/content/home.json' with { type: 'json' };
 import pages from './src/content/pages.json' with { type: 'json' };
+import dovidnyk from './src/content/dovidnyk/index.json' with { type: 'json' };
 
 // дата изменения содержания по адресу страницы
 const updated = { '/': home.meta.updated };
 for (const p of Object.values(pages)) if (p && typeof p === 'object' && 'slug' in p) updated[`/${p.slug}/`] = p.updated;
+// Довідник: все страницы раздела — одна дата обновления (index.json → updated)
+for (const p of ['/dovidnyk/', '/dovidnyk/slovnyk/', ...Object.keys(dovidnyk.sections).map((s) => `/dovidnyk/${s}/`)]) updated[p] = dovidnyk.updated;
 const SERVICE = new Set(['/dyakuyemo/', '/pomylka/', '/404/']);
 
 export default defineConfig({

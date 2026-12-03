@@ -101,11 +101,14 @@
   --danger-bg: #FBE4E1;
   --danger-fg: #7A1A14;
   --ok-bg: #E8F3D2;
+  --on-graphite: #F3F1EC;          /* светлый текст на графитовых плашках (шапки таблиц, призыв) */
+  --todo-bg: #FFF1C2; --todo-fg: #6B4E00; --todo-line: #D9A400;   /* пометки «[підтвердити]» на превью */
   --ok-fg: #2F4A00;
 }
 
 /* ---- ТЁМНАЯ ТЕМА (по переключателю) ---- */
 :root[data-theme="dark"] {
+  --todo-bg: #3A3110; --todo-fg: #FFD866;
   color-scheme: dark;
   --bg: #161513;
   --bg-alt: #1D1C19;

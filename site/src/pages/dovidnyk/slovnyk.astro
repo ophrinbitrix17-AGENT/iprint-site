@@ -1,0 +1,56 @@
+---
+/** Словник термінів Довідника. Разметка: DefinedTermSet + DefinedTerm (каждый термин со своим якорем), BreadcrumbList. */
+import DovidnykLayout from '../../components/DovidnykLayout.astro';
+import site from '../../content/site.json';
+import { meta, glossary, esc } from '../../lib/dovidnyk';
+import { breadcrumbs } from '../../lib/schema';
+
+const sl = meta.slovnyk;
+const path = `/dovidnyk/${sl.slug}/`;
+const url = `${site.url}${path}`;
+const terms = glossary();
+const letters = [...new Set(terms.map((t) => t.name[0].toUpperCase()))];
+const crumbs = [{ label: site.ui.home, href: '/' }, { label: meta.hub.nav, href: '/dovidnyk/' }, { label: sl.nav, href: path }];
+const schema = [
+  { '@type': 'WebPage', '@id': `${url}#page`, url, name: sl.h1, description: sl.description, inLanguage: 'uk', isPartOf: { '@id': `${site.url}/dovidnyk/#page` }, breadcrumb: { '@id': `${url}#breadcrumb` }, dateModified: meta.updated, mainEntity: { '@id': `${url}#set` } },
+  {
+    '@type': 'DefinedTermSet', '@id': `${url}#set`, name: sl.h1, inLanguage: 'uk', publisher: { '@id': `${site.url}/#org` },
+    hasDefinedTerm: terms.map((t) => ({ '@type': 'DefinedTerm', '@id': `${url}#${t.id}`, name: t.name, description: t.def, inDefinedTermSet: { '@id': `${url}#set` }, ...(t.other || t.en ? { alternateName: [...(t.other ?? '').split(/,\s*/), ...(t.en ?? '').split(/,\s*/)].map((x) => x.trim()).filter(Boolean) } : {}) })),
+  },
+  breadcrumbs(crumbs),
+];
+---
+<DovidnykLayout title={sl.title} description={sl.description} schema={schema} crumbs={crumbs} h1={sl.h1} leadHtml={`<p>${esc(sl.lead)}</p>`} icon="book" current="slovnyk">
+  <nav class="gl-abc" aria-label={sl.nav}>
+    {letters.map((l) => { const t = terms.find((x) => x.name[0].toUpperCase() === l)!; return <a href={`#${t.id}`}>{l}</a>; })}
+  </nav>
+  <dl class="gl">
+    {terms.map((t) => (
+      <div class="gl__item dv-q" id={t.id}>
+        <dt><dfn>{t.name}</dfn></dt>
+        <dd>
+          <p>{t.def}</p>
+          {(t.other || t.ru || t.en) && (
+            <p class="gl__aka">
+              {t.other && <span><b>{meta.ui.otherNames}:</b> {t.other}</span>}
+              {t.ru && <span><b>{meta.ui.ru}</b> {t.ru}</span>}
+              {t.en && <span><b>{meta.ui.en}</b> <span lang="en">{t.en}</span></span>}
+            </p>
+          )}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</DovidnykLayout>
+
+<style>
+  .gl-abc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 24px; }
+  .gl-abc a { display: inline-grid; place-items: center; min-width: var(--tap); height: var(--tap); padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: var(--fw-bold); transition: border-color var(--t-fast) var(--ease); }
+  .gl-abc a:hover { border-color: var(--line-strong); }
+  .gl { margin-top: 12px; max-width: 76ch; }
+  .gl__item { padding: 20px 0 16px; }
+  .gl dfn { font-style: normal; font-size: var(--fs-h3); font-weight: var(--fw-bold); }
+  .gl dd { margin: 6px 0 0; }
+  .gl__aka { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-small); color: var(--muted); }
+  .gl__aka b { color: var(--text); font-weight: var(--fw-semi); }
+</style>

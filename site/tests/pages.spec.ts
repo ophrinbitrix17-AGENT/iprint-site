@@ -23,7 +23,7 @@ test.describe('Внутренние страницы', () => {
     });
   }
 
-  test('меню «Підтримка» ведёт на «Про компанію» и «Контакти»', async ({ page, isMobile }) => {
+  test('меню «Компанія» ведёт на «Про компанію» и «Контакти»', async ({ page, isMobile }) => {
     await page.goto('/');
     if (isMobile || (page.viewportSize()?.width ?? 0) < 900) {
       await page.locator('[data-menu-toggle]').click();

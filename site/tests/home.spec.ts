@@ -138,7 +138,7 @@ test.describe('Главная', () => {
     await expect(page.locator('#mnav')).toBeHidden();
   });
 
-  test('выпадающее меню «Підтримка» работает с клавиатуры', async ({ page, isMobile }) => {
+  test('выпадающее меню «Компанія» работает с клавиатуры', async ({ page, isMobile }) => {
     test.skip(isMobile || (page.viewportSize()?.width ?? 0) < 900, 'только компьютер');
     await page.goto('/');
     await page.locator('.dd summary').focus();

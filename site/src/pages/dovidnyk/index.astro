@@ -1,0 +1,104 @@
+---
+/** Стартовая страница Довідника: что это, разделы, частые вопросы, способы печати коротко, словник. Разметка: CollectionPage + BreadcrumbList. */
+import DovidnykLayout from '../../components/DovidnykLayout.astro';
+import Icon from '../../components/Icon.astro';
+import site from '../../content/site.json';
+import { sections, meta, hub, glossary, methodsTable, esc, qWord } from '../../lib/dovidnyk';
+import { breadcrumbs } from '../../lib/schema';
+
+const path = '/dovidnyk/';
+const url = `${site.url}${path}`;
+const h = hub();
+const crumbs = [{ label: site.ui.home, href: '/' }, { label: meta.hub.nav, href: path }];
+const bySlug = Object.fromEntries(sections.map((s) => [s.slug, s]));
+const terms = glossary().filter((t) => /^(Прямий|Переносний|Суцільний|Градієнтний|DTF|Шовкотрафаретний)/.test(t.name));
+const methods = methodsTable();
+const schema = [
+  {
+    '@type': 'CollectionPage', '@id': `${url}#page`, url, name: h.h1, description: meta.hub.description, inLanguage: 'uk',
+    isPartOf: { '@id': `${site.url}/#website` }, about: { '@id': `${site.url}/#org` }, breadcrumb: { '@id': `${url}#breadcrumb` }, dateModified: meta.updated,
+    hasPart: [...sections.map((s) => ({ '@id': `${site.url}/dovidnyk/${s.slug}/#page` })), { '@id': `${site.url}/dovidnyk/slovnyk/#page` }],
+  },
+  breadcrumbs(crumbs),
+];
+---
+<DovidnykLayout title={meta.hub.title} description={meta.hub.description} schema={schema} crumbs={crumbs} h1={h.h1} leadHtml={`<p>${esc(h.leadPlain)}</p>`} icon="grid" current="hub">
+  <section class="dvh" aria-labelledby="dvh-sec">
+    <h2 class="dvh__h2" id="dvh-sec">{meta.hub.sectionsTitle}</h2>
+    {meta.groups.map((g) => (
+      <div class="dvh__group">
+        <p class="dvh__glabel">{g.label} <span>· {g.note}</span></p>
+        <div class="dvh__cards">
+          {g.sections.map((slug) => { const s = bySlug[slug]; return s && (
+            <a class="dvh__card" href={`/dovidnyk/${s.slug}/`}>
+              <span class="dvh__ico"><Icon name={s.icon as any} /></span>
+              <span class="dvh__ctext"><b>{s.h1}</b><small>{qWord(s.questions.length)}</small></span>
+              <Icon name="arrow" class="dvh__arrow" />
+            </a>
+          ); })}
+        </div>
+      </div>
+    ))}
+  </section>
+
+  {h.faqs.length > 0 && (
+    <section class="dvh" aria-labelledby="dvh-faq">
+      <h2 class="dvh__h2" id="dvh-faq">{meta.hub.faqTitle}</h2>
+      <div class="dvh__faq">
+        {h.faqs.map((f) => (
+          <div class="dvh__fq">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+            {f.href && <a class="dv-see__link" href={f.href}><span>{meta.hub.more}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>}
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {methods && (
+    <section class="dvh" aria-labelledby="dvh-m">
+      <h2 class="dvh__h2" id="dvh-m">{meta.hub.methodsTitle}</h2>
+      <Fragment set:html={methods.html} />
+      <p class="dvh__more"><a class="dv-see__link" href={methods.href}><span>{meta.hub.more}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+    </section>
+  )}
+
+  <section class="dvh" aria-labelledby="dvh-g">
+    <h2 class="dvh__h2" id="dvh-g">{meta.hub.glossaryTitle}</h2>
+    <dl class="dvh__terms">
+      {terms.map((t) => (<div><dt><a href={`/dovidnyk/slovnyk/#${t.id}`}>{t.name}</a></dt><dd>{t.def}</dd></div>))}
+    </dl>
+    <p class="dvh__more"><a class="dv-see__link" href="/dovidnyk/slovnyk/"><span>{meta.hub.glossaryAll}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+  </section>
+
+  <div class="dv-end"><div class="dv-cta"><p>{meta.ui.ctaText}</p><a class="btn" href={site.cta.href}>{meta.ui.ctaButton}</a></div></div>
+</DovidnykLayout>
+
+<style>
+  .dvh { margin-top: 36px; max-width: 900px; }
+  .dvh__h2 { font-size: var(--fs-h2-sm); font-weight: var(--fw-black); letter-spacing: -0.01em; margin-bottom: 14px; }
+  .dvh__group + .dvh__group { margin-top: 18px; }
+  .dvh__glabel { font-size: var(--fs-small); font-weight: var(--fw-bold); margin-bottom: 8px; }
+  .dvh__glabel span { color: var(--muted); font-weight: var(--fw-medium); }
+  .dvh__cards { display: grid; gap: 10px; }
+  .dvh__card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface); transition: border-color var(--t-fast) var(--ease), transform var(--t-mid) var(--ease); }
+  .dvh__card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+  .dvh__ico { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--graphite); color: var(--lime-dark); }
+  .dvh__ico :global(svg) { width: 24px; height: 24px; }
+  .dvh__ctext { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .dvh__ctext small { color: var(--muted); font-size: var(--fs-small); }
+  .dvh__card :global(.dvh__arrow) { width: 20px; height: 20px; flex: none; color: var(--accent-ink); transition: transform var(--t-mid) var(--ease); }
+  .dvh__card:hover :global(.dvh__arrow) { transform: translateX(4px); }
+  .dvh__faq { display: grid; gap: 12px; }
+  .dvh__fq { padding: 16px 18px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; justify-items: start; }
+  .dvh__fq h3 { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; }
+  .dvh__fq p { color: var(--muted); }
+  .dvh__more { margin-top: 12px; }
+  .dvh__terms { display: grid; gap: 10px; }
+  .dvh__terms > div { padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
+  .dvh__terms dt a { font-weight: var(--fw-bold); text-decoration: underline; text-underline-offset: 3px; }
+  .dvh__terms dd { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-small); }
+  @media (min-width: 700px) { .dvh__cards, .dvh__faq, .dvh__terms { grid-template-columns: 1fr 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .dvh__card, .dvh__card :global(.dvh__arrow) { transition: none; } .dvh__card:hover { transform: none; } }
+</style>

@@ -10,8 +10,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import StickyBar from '../components/StickyBar.astro';
 
-interface Props { title: string; description: string; noindex?: boolean; hideStickyBar?: boolean; schema?: Record<string, unknown>[] }
-const { title, description, noindex = false, hideStickyBar = false, schema = [] } = Astro.props;
+interface Props { title: string; description: string; noindex?: boolean; hideStickyBar?: boolean; schema?: Record<string, unknown>[]; ogType?: string }
+const { title, description, noindex = false, hideStickyBar = false, schema = [], ogType = 'website' } = Astro.props;
 const ogImage = `${site.url}/og-image.png`;
 const canonical = new URL(Astro.url.pathname, site.url).href;
 
@@ -65,7 +65,7 @@ const jsonLd = {
   </script>
   <link rel="preload" href={manropeCyr} as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content={ogType} />
   <meta property="og:locale" content="uk_UA" />
   <meta property="og:site_name" content={site.name} />
   <meta property="og:title" content={title} />

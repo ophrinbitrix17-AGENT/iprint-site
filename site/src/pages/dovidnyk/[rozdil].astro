@@ -1,0 +1,56 @@
+---
+/** Раздел Довідника: вопросы открытым текстом (H2 → «Коротка відповідь» → подробности → «Див. також»). Разметка: FAQPage + Article (автор — «Головний технолог iPrint») + BreadcrumbList. */
+import DovidnykLayout from '../../components/DovidnykLayout.astro';
+import Icon from '../../components/Icon.astro';
+import site from '../../content/site.json';
+import { sections, meta, type Section } from '../../lib/dovidnyk';
+import { breadcrumbs } from '../../lib/schema';
+
+export function getStaticPaths() {
+  return sections.map((s) => ({ params: { rozdil: s.slug }, props: { s } }));
+}
+const { s } = Astro.props as { s: Section };
+const path = `/dovidnyk/${s.slug}/`;
+const url = `${site.url}${path}`;
+const crumbs = [{ label: site.ui.home, href: '/' }, { label: meta.hub.nav, href: '/dovidnyk/' }, { label: s.nav, href: path }];
+const idx = sections.findIndex((x) => x.slug === s.slug);
+const prev = sections[idx - 1];
+const next = sections[idx + 1];
+const ui = meta.ui;
+
+const author = { '@type': 'Person', name: meta.author.name, jobTitle: meta.author.jobTitle, worksFor: { '@id': `${site.url}/#org` } };
+const schema = [
+  {
+    '@type': ['FAQPage', 'WebPage'], '@id': `${url}#page`, url, name: s.h1, description: s.description, inLanguage: 'uk',
+    isPartOf: { '@id': `${site.url}/dovidnyk/#page` }, breadcrumb: { '@id': `${url}#breadcrumb` }, about: { '@id': `${site.url}/#org` },
+    dateModified: meta.updated,
+    mainEntity: s.questions.map((q) => ({ '@type': 'Question', '@id': `${url}#${q.id}`, name: q.title, acceptedAnswer: { '@type': 'Answer', text: q.short ? `${q.short} ${q.plainText}`.trim() : q.plainText, author } })),
+  },
+  { '@type': 'Article', '@id': `${url}#article`, headline: s.h1, description: s.description, inLanguage: 'uk', author, image: `${site.url}/og-image.png`, publisher: { '@id': `${site.url}/#org` }, dateModified: meta.updated, datePublished: meta.updated, mainEntityOfPage: { '@id': `${url}#page` } },
+  breadcrumbs(crumbs),
+];
+---
+<DovidnykLayout ogType="article" title={s.title} description={s.description} schema={schema} crumbs={crumbs} h1={s.h1} leadHtml={s.leadHtml} icon={s.icon} current={s.slug}>
+  {s.questions.map((q, n) => (
+    <article class="dv-q" id={q.id} aria-labelledby={`${q.id}-h`}>
+      <div class="dv-q__head">
+        <span class="dv-q__num" aria-hidden="true">{n + 1}</span>
+        <h2 id={`${q.id}-h`}>{q.title}</h2>
+        <button class="dv-copy" type="button" data-copy={q.id} aria-label={`${ui.copyLink}: ${q.title}`}>
+          <svg class="dv-copy__link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+          <svg class="dv-copy__ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+        </button>
+      </div>
+      <div class="dv-body" set:html={q.html} />
+    </article>
+  ))}
+  <div class="dv-end">
+    <div class="dv-cta"><p>{ui.ctaText}</p><a class="btn" href={site.cta.href}>{ui.ctaButton}</a></div>
+    {(prev || next) && (
+      <nav class="dv-pn" aria-label={ui.pnLabel}>
+        {prev && <a class="dv-pn__prev" href={`/dovidnyk/${prev.slug}/`}><Icon name="arrow" /><span><small>{ui.prev}</small><b>{prev.nav}</b></span></a>}
+        {next && <a class="dv-pn__next" href={`/dovidnyk/${next.slug}/`}><span><small>{ui.next}</small><b>{next.nav}</b></span><Icon name="arrow" /></a>}
+      </nav>
+    )}
+  </div>
+</DovidnykLayout>
