@@ -1,6 +1,6 @@
 ---
 /** Линейные иконки сайта (толщина 2). Рисует агент. */
-interface Props { name: 'arrow' | 'arrow-up-right' | 'menu' | 'close' | 'sun' | 'moon' | 'telegram' | 'instagram' | 'phone' | 'mail' | 'chevron' | 'zoom' | 'pin' | 'clock' | 'layers' | 'screen' | 'ribbon' | 'book' | 'grid'; class?: string; }
+interface Props { name: 'arrow' | 'arrow-up-right' | 'menu' | 'close' | 'sun' | 'moon' | 'telegram' | 'instagram' | 'phone' | 'mail' | 'chevron' | 'zoom' | 'pin' | 'clock' | 'layers' | 'screen' | 'ribbon' | 'book' | 'grid' | 'film' | 'thread' | 'wash'; class?: string; }
 const { name, class: cls } = Astro.props;
 ---
 {name === 'arrow' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>}
@@ -22,3 +22,6 @@ const { name, class: cls } = Astro.props;
 {name === 'ribbon' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18l-3 4 3 4H3l3-4-3-4Z"/><path d="M9 12h6"/></svg>}
 {name === 'book' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7"/></svg>}
 {name === 'grid' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>}
+{name === 'film' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="3.5"/><path d="M6.5 10.5V20h14"/><path d="M10 7h10v9H6.5"/></svg>}
+{name === 'thread' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 9 13"/><circle cx="20" cy="2.8" r="0" /><path d="M17 3h3v3"/><path d="M9 13c-3 0-5 1.5-5 3.5S6 20 8.5 20 12 18.5 12 16"/><path d="M4 9c2 1 3 0 4-1"/></svg>}
+{name === 'wash' && <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18l-2 12a2 2 0 0 1-2 1.7H7A2 2 0 0 1 5 19L3 7Z"/><path d="M3 7c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/><path d="M10 12h4M10 16h4"/></svg>}

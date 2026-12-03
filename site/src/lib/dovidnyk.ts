@@ -21,11 +21,13 @@ export function slugify(s: string, max = 7): string {
 }
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const MARK = /\[(підтвердити[^\]]*|факт від власника[^\]]*|погодити з власником[^\]]*)\]/gi;
+const MARK = /\[((?:перевірити|підтвердити|факт від власника|погодити з власником)[^\]]*)\]/gi;
+/** Блочные вставки «[[…]]» (фото, схемы, калькулятор) — подставляются на странице (dovidnyk-media.ts). */
+const BLOCK = /^\s*\[\[([^\]]+)\]\]\s*$/;
 
 /** Текст без разметки — для JSON-LD и описаний. */
 export function plain(md: string): string {
-  return md.replace(/^\s*(?:[-*]|\d+[.)]|>|#+)\s+/gm, '').replace(MARK, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/(^|\s)\*(\S[^*]*?)\*/g, '$1$2').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+  return md.replace(/^\s*\[\[[^\]]+\]\]\s*$/gm, '').replace(/^\s*(?:[-*]|\d+[.)]|>|#+)\s+/gm, '').replace(MARK, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/(^|\s)\*(\S[^*]*?)\*/g, '$1$2').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
 }
 
 export interface Question { title: string; id: string; short: string; html: string; plainText: string; section: string; }
@@ -37,7 +39,8 @@ const norm = (s: string) => s.toLowerCase().replace(/[«»"'’ʼ?.!:]/g, '').re
 
 function inline(t: string): string {
   let s = esc(t);
-  s = s.replace(MARK, '<mark class="todo">[$1]</mark>');
+  // пометка для владельца на превью: «перевірити» + вопрос во всплывающей подсказке
+  s = s.replace(MARK, (_, q: string) => { const note = q.replace(/^(?:перевірити|підтвердити|факт від власника|погодити з власником)\s*:?\s*/i, ''); return `<mark class="check"${note ? ` title="${note}"` : ''}>перевірити${note ? `<span class="check__q">: ${note}</span>` : ''}</mark>`; });
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, txt: string) => {
     const href = linkIndex.get(norm(txt));
     return href ? `<a href="${href}">${txt}</a>` : txt;
@@ -75,6 +78,9 @@ function sectionAlias(name: string): string | undefined {
   if (/^технолог|^способи друку/.test(n)) return '/dovidnyk/sposoby-druku/';
   if (/^шовкотрафарет/.test(n)) return '/dovidnyk/shovkotrafaret/';
   if (/^бірки|^стрічки/.test(n)) return '/dovidnyk/birky-ta-strichky/';
+  if (/^dtf/.test(n)) return '/dovidnyk/dtf/';
+  if (/вишивк/.test(n)) return '/dovidnyk/vyshyvka/';
+  if (/^догляд/.test(n)) return '/dovidnyk/dohliad/';
   return undefined;
 }
 
@@ -97,11 +103,12 @@ export function render(md: string, opts: { illustration?: string; shortLabel?: s
   const lines = md.split(/\r?\n/);
   const out: string[] = [];
   let i = 0;
-  const isBlockStart = (l: string) => /^(\||#|>|\s*[-*] |\s*\d+[.)] |---+\s*$)/.test(l) || l.trim() === ILLUSTRATION;
+  const isBlockStart = (l: string) => /^(\||#|>|\s*[-*] |\s*\d+[.)] |---+\s*$)/.test(l) || BLOCK.test(l);
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim() || /^---+\s*$/.test(l.trim())) { i++; continue; }
     if (l.trim() === ILLUSTRATION) { out.push(opts.illustration ?? ''); i++; continue; }
+    const blk = l.match(BLOCK); if (blk) { out.push(`<!--MEDIA:${encodeURIComponent(blk[1].trim())}-->`); i++; continue; }
     if (/^\|/.test(l)) { const r: string[] = []; while (i < lines.length && /^\|/.test(lines[i])) r.push(lines[i++]); out.push(table(r)); continue; }
     if (/^\s*[-*] /.test(l)) { const r: string[] = []; while (i < lines.length && /^\s*[-*] /.test(lines[i])) r.push(lines[i++].replace(/^\s*[-*] /, '')); out.push(`<ul>${r.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`); continue; }
     if (/^\s*\d+[.)] /.test(l)) { const r: string[] = []; while (i < lines.length && /^\s*\d+[.)] /.test(lines[i])) r.push(lines[i++].replace(/^\s*\d+[.)] /, '')); out.push(`<ol>${r.map((x) => `<li>${inline(x)}</li>`).join('')}</ol>`); continue; }
@@ -136,7 +143,7 @@ if (process.env.SITE_ENV === 'production') {
   if (meta.draft || left.length) throw new Error(`Довідник: черновик в боевой сборке (draft=${meta.draft}; пометки в ${left.join(', ') || '—'})`);
 }
 
-const order = meta.groups.flatMap((g) => g.sections);
+const order = meta.groups.flatMap((g) => g.sections).filter((s) => file(s));   // раздел без текста ещё не публикуется
 const pre = order.map(parseSection);
 // индекс ссылок по заголовкам вопросов (и по названиям разделов)
 for (const s of pre) {

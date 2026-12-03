@@ -1,0 +1,84 @@
+/**
+ * Вставки в тексты Довідника: строки «[[…]]» в .md превращаются в <!--MEDIA:…--> (dovidnyk.ts),
+ * а здесь — в фото (через оптимизацию Astro), схемы и калькулятор.
+ *   [[ТЕХНОЛОГІЇ_ФОТО]]                 — полоса реальных работ iPrint: шовкотрафарет, DTF, вишивка
+ *   [[РАСТР_СХЕМА]]                     — схема «точка шовкотрафарету ↔ цифрового друку»
+ *   [[КАЛЬКУЛЯТОР_БІРОК]]               — сколько бирок выйдет из стрічки
+ *   [[ФОТО: dovidnyk/файл.jpg | alt | підпис]] — фото из src/assets/images/dovidnyk
+ *   [[ФОТО: опис без файла]]            — фото ещё не подобрано: ничего не выводится
+ */
+import { getImage } from 'astro:assets';
+import { img } from './images';
+import { esc } from './dovidnyk';
+
+async function photo(key: string, alt: string, caption = '', w = 720): Promise<string> {
+  const src = img(key)!;
+  const o = await getImage({ src, width: Math.min(w, src.width), format: 'webp' });
+  const o2 = await getImage({ src, width: Math.min(w * 2, src.width), format: 'webp' });
+  const h = Math.round((o.attributes.width as number) * src.height / src.width);
+  return `<figure class="dv-photo"><img src="${o.src}" srcset="${o.src} 1x, ${o2.src} 2x" width="${o.attributes.width}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+}
+
+async function techStrip(): Promise<string> {
+  const items: [string, string, string][] = [
+    ['tech/shovkotrafaretnyi-druk-pero-na-chornii-tkanyni.jpg', 'Шовкотрафаретний друк: світле перо з плавним переходом у чорну тканину', 'Шовкотрафаретний друк — градієнт переходить у тканину'],
+    ['tech/dtf-druk-skliani-kubyky-na-svitlii-tkanyni.jpg', 'DTF-друк: повноколірне зображення скляних кубиків на світлій тканині', 'DTF — повний колір, чіткий край зображення'],
+    ['tech/vyshyvka-lohotypu-ssur-na-chornomu-trykotazhi.jpg', 'Машинна вишивка логотипа на чорному трикотажі', 'Вишивка — об’ємне зображення нитками'],
+  ];
+  const figs = await Promise.all(items.map(([k, a, c]) => photo(k, a, c, 420)));
+  return `<div class="dv-strip">${figs.join('')}</div>`;
+}
+
+/** Схема растра: один и тот же переход тона точками разного шага (увеличено). */
+function halftone(): string {
+  const panel = (x0: number, step: number, fill: string) => {
+    let dots = '';
+    for (let y = step / 2; y < 150; y += step) for (let x = step / 2; x < 220; x += step) {
+      const t = x / 220;                         // тон: слева насыщенно, справа уходит в ткань
+      const r = (step / 2) * Math.sqrt(Math.max(0, 1 - t)) * 0.98;
+      if (r > 0.25) dots += `<circle cx="${(x0 + x).toFixed(1)}" cy="${(y + 30).toFixed(1)}" r="${r.toFixed(2)}"/>`;
+    }
+    return `<g fill="${fill}">${dots}</g>`;
+  };
+  return `<figure class="dv-scheme"><svg viewBox="0 0 500 226" role="img" aria-label="Схема: той самий плавний перехід тону, збільшено. Ліворуч — шовкотрафаретний друк, точки великі й рідкі; праворуч — цифровий друк, точки дрібні й часті.">
+<rect width="500" height="226" rx="10" fill="#22201c"/>
+<text x="20" y="20" fill="#E8E4DA" font-size="13" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="700">Шовкотрафаретний друк</text>
+<text x="260" y="20" fill="#E8E4DA" font-size="13" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="700">Цифровий друк (DTF, DTG)</text>
+<clipPath id="dvhtA"><rect x="20" y="30" width="220" height="150"/></clipPath><clipPath id="dvhtB"><rect x="260" y="30" width="220" height="150"/></clipPath>
+<g clip-path="url(#dvhtA)">${panel(20, 18, '#A5F200')}</g>
+<g clip-path="url(#dvhtB)">${panel(260, 3.2, '#A5F200')}</g>
+<text x="20" y="200" fill="#A5F200" font-size="12" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="600">≈ 50 точок на дюйм</text><text x="20" y="215" fill="#B9B4A9" font-size="11" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="500">помітні зблизька</text>
+<text x="260" y="200" fill="#A5F200" font-size="12" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="600">≈ 300 точок на дюйм</text><text x="260" y="215" fill="#B9B4A9" font-size="11" font-family="Manrope Variable,Manrope,Arial,sans-serif" font-weight="500">не видно навіть зблизька</text>
+</svg><figcaption>Збільшено. Той самий перехід тону: у шовкотрафаретного друку точка в 3–6 разів більша; її видно під лупою 10× і зблизька на портретах.</figcaption></figure>`;
+}
+
+function calculator(): string {
+  return `<form class="dv-calc" data-dv-calc onsubmit="return false" aria-labelledby="dv-calc-t">
+<p class="dv-calc__t" id="dv-calc-t">Калькулятор: скільки бірок вийде зі стрічки</p>
+<div class="dv-calc__row">
+<label>Довжина стрічки, м<input type="number" inputmode="decimal" min="1" step="1" value="50" name="m"></label>
+<label>Довжина однієї бірки разом із проміжком, мм<input type="number" inputmode="decimal" min="5" step="1" value="80" name="l"></label>
+</div>
+<p class="dv-calc__res" aria-live="polite"><span>Вийде приблизно</span> <output name="r">625</output> <span>бірок</span></p>
+<p class="dv-calc__note">Розрахунок: довжина стрічки ÷ довжина бірки з проміжком. На початку й у кінці бобіни частину стрічки залишають на заправку.</p>
+</form>`;
+}
+
+/** Заменить все вставки в готовом HTML вопроса. */
+export async function applyMedia(html: string): Promise<string> {
+  const parts = html.split(/<!--MEDIA:([^>]*?)-->/);
+  let out = '';
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 0) { out += parts[i]; continue; }
+    const key = decodeURIComponent(parts[i]);
+    if (key === 'ТЕХНОЛОГІЇ_ФОТО') out += await techStrip();
+    else if (key === 'РАСТР_СХЕМА') out += halftone();
+    else if (key === 'КАЛЬКУЛЯТОР_БІРОК') out += calculator();
+    else {
+      const m = key.match(/^ФОТО:\s*([^|]+?)\s*(?:\|\s*([^|]+?)\s*(?:\|\s*(.+?))?)?\s*$/);
+      if (m && /\.(jpe?g|png|webp|avif)$/i.test(m[1])) out += await photo(m[1], m[2] ?? '', m[3] ?? '');
+      // описание без файла — фото ещё не подобрано, ничего не выводим
+    }
+  }
+  return out;
+}

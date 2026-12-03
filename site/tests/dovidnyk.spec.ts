@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const SECTIONS = ['/dovidnyk/sposoby-druku/', '/dovidnyk/shovkotrafaret/', '/dovidnyk/birky-ta-strichky/'];
+const SECTIONS = ['/dovidnyk/sposoby-druku/', '/dovidnyk/shovkotrafaret/', '/dovidnyk/dtf/', '/dovidnyk/vyshyvka/', '/dovidnyk/birky-ta-strichky/', '/dovidnyk/dohliad/'];
 const ALL = ['/dovidnyk/', ...SECTIONS, '/dovidnyk/slovnyk/'];
 const graphOf = async (page: import('@playwright/test').Page) => JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)['@graph'] as Record<string, any>[];
 const typesOf = (g: Record<string, any>[]) => g.flatMap((n) => [].concat(n['@type']));
@@ -49,6 +49,28 @@ test.describe('Довідник', () => {
       for (const h of hrefs) {
         if (h.includes('#')) expect(anchors.has(h), h).toBe(true);
         else expect(['/dovidnyk/slovnyk/', ...SECTIONS]).toContain(h);
+      }
+    }
+  });
+
+  test('калькулятор бірок считает: 50 м и 80 мм → 625', async ({ page }) => {
+    await page.goto('/dovidnyk/birky-ta-strichky/');
+    const f = page.locator('[data-dv-calc]');
+    await f.locator('input[name="m"]').fill('50');
+    await f.locator('input[name="l"]').fill('80');
+    await expect(f.locator('output')).toHaveText('625');
+    await f.locator('input[name="m"]').fill('100');
+    await expect(f.locator('output')).toHaveText('1250');
+  });
+
+  test('фото Довідника загрузились и имеют alt', async ({ page }) => {
+    for (const p of SECTIONS) {
+      await page.goto(p);
+      const imgs = page.locator('.dv-main img');
+      for (let i = 0; i < await imgs.count(); i++) {
+        const im = imgs.nth(i); await im.scrollIntoViewIfNeeded();
+        expect((await im.getAttribute('alt'))?.length ?? 0).toBeGreaterThan(10);
+        await expect.poll(() => im.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
       }
     }
   });

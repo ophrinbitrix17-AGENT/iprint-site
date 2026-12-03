@@ -3,8 +3,9 @@
 import DovidnykLayout from '../../components/DovidnykLayout.astro';
 import Icon from '../../components/Icon.astro';
 import site from '../../content/site.json';
-import { sections, meta, type Section } from '../../lib/dovidnyk';
+import { sections, meta, qWord, type Section } from '../../lib/dovidnyk';
 import { breadcrumbs } from '../../lib/schema';
+import { applyMedia } from '../../lib/dovidnyk-media';
 
 export function getStaticPaths() {
   return sections.map((s) => ({ params: { rozdil: s.slug }, props: { s } }));
@@ -17,6 +18,8 @@ const idx = sections.findIndex((x) => x.slug === s.slug);
 const prev = sections[idx - 1];
 const next = sections[idx + 1];
 const ui = meta.ui;
+const bodies = await Promise.all(s.questions.map((q) => applyMedia(q.html)));
+const lead = await applyMedia(s.leadHtml);
 
 const author = { '@type': 'Person', name: meta.author.name, jobTitle: meta.author.jobTitle, worksFor: { '@id': `${site.url}/#org` } };
 const schema = [
@@ -30,7 +33,7 @@ const schema = [
   breadcrumbs(crumbs),
 ];
 ---
-<DovidnykLayout ogType="article" title={s.title} description={s.description} schema={schema} crumbs={crumbs} h1={s.h1} leadHtml={s.leadHtml} icon={s.icon} current={s.slug}>
+<DovidnykLayout ogType="article" title={s.title} description={s.description} schema={schema} crumbs={crumbs} h1={s.h1} leadHtml={lead} eyebrow={`${ui.faqEyebrow} · ${qWord(s.questions.length)}`} icon={s.icon} current={s.slug}>
   {s.questions.map((q, n) => (
     <article class="dv-q" id={q.id} aria-labelledby={`${q.id}-h`}>
       <div class="dv-q__head">
@@ -41,7 +44,7 @@ const schema = [
           <svg class="dv-copy__ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
         </button>
       </div>
-      <div class="dv-body" set:html={q.html} />
+      <div class="dv-body" set:html={bodies[n]} />
     </article>
   ))}
   <div class="dv-end">
