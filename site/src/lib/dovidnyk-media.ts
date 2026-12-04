@@ -9,7 +9,7 @@
  */
 import { getImage } from 'astro:assets';
 import { img } from './images';
-import { esc } from './dovidnyk';
+import { esc, meta } from './dovidnyk';
 
 async function photo(key: string, alt: string, caption = '', w = 720): Promise<string> {
   const src = img(key)!;
@@ -21,9 +21,9 @@ async function photo(key: string, alt: string, caption = '', w = 720): Promise<s
 
 async function techStrip(): Promise<string> {
   const items: [string, string, string][] = [
-    ['tech/shovkotrafaretnyi-druk-pero-na-chornii-tkanyni.jpg', 'Шовкотрафаретний друк: світле перо з плавним переходом у чорну тканину', 'Шовкотрафаретний друк — градієнт переходить у тканину'],
-    ['tech/dtf-druk-skliani-kubyky-na-svitlii-tkanyni.jpg', 'DTF-друк: повноколірне зображення скляних кубиків на світлій тканині', 'DTF — повний колір, чіткий край зображення'],
-    ['tech/vyshyvka-lohotypu-ssur-na-chornomu-trykotazhi.jpg', 'Машинна вишивка логотипа на чорному трикотажі', 'Вишивка — об’ємне зображення нитками'],
+    ['dovidnyk/shovkotrafaret-bahatokolirnyi-druk-it-step-futbolka.jpg', 'Шовкотрафаретний друк: яскравий багатоколірний принт на чорній футболці', 'Шовкотрафаретний друк — багато кольорів, щільні фарби на темному'],
+    ['dovidnyk/dtf-prizvyshcha-na-kofrakh-na-zmiitsi.jpg', 'DTF-друк: однаковий принт і різні прізвища на чорних кофтах', 'DTF — повний колір і персоналізація'],
+    ['dovidnyk/vyshyvka-monohrama-chervona-na-rozhevomu-atlasi.jpg', 'Машинна вишивка: червона монограма на рожевому атласі', 'Вишивка — зображення нитками, рельєф стібків'],
   ];
   const figs = await Promise.all(items.map(([k, a, c]) => photo(k, a, c, 420)));
   return `<div class="dv-strip">${figs.join('')}</div>`;
@@ -74,6 +74,11 @@ export async function applyMedia(html: string): Promise<string> {
     if (key === 'ТЕХНОЛОГІЇ_ФОТО') out += await techStrip();
     else if (key === 'РАСТР_СХЕМА') out += halftone();
     else if (key === 'КАЛЬКУЛЯТОР_БІРОК') out += calculator();
+    else if (key.startsWith('ЗАГЛУШКА|')) {
+      // место под фото, которое ещё снимут: видно только в тестовой версии
+      const [, n, text] = key.split('|');
+      if (meta.draft) out += `<figure class="dv-todo-photo"><div class="dv-todo-photo__box" aria-hidden="true"><b>ФОТО ${n}</b><span>буде додано</span></div><figcaption>${esc(text)}</figcaption></figure>`;
+    }
     else {
       const m = key.match(/^ФОТО:\s*([^|]+?)\s*(?:\|\s*([^|]+?)\s*(?:\|\s*(.+?))?)?\s*$/);
       if (m && /\.(jpe?g|png|webp|avif)$/i.test(m[1])) out += await photo(m[1], m[2] ?? '', m[3] ?? '');

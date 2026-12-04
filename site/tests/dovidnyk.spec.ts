@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const SECTIONS = ['/dovidnyk/sposoby-druku/', '/dovidnyk/shovkotrafaret/', '/dovidnyk/dtf/', '/dovidnyk/vyshyvka/', '/dovidnyk/birky-ta-strichky/', '/dovidnyk/dohliad/'];
+const SECTIONS = ['/dovidnyk/sposoby-druku/', '/dovidnyk/shovkotrafaret/', '/dovidnyk/dtf/', '/dovidnyk/vyshyvka/', '/dovidnyk/birky-ta-strichky/', '/dovidnyk/dohliad/', '/dovidnyk/varianty-druku/', '/dovidnyk/yak-zamovyty/', '/dovidnyk/poshyttia/'];
 const ALL = ['/dovidnyk/', ...SECTIONS, '/dovidnyk/slovnyk/'];
 const graphOf = async (page: import('@playwright/test').Page) => JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)['@graph'] as Record<string, any>[];
 const typesOf = (g: Record<string, any>[]) => g.flatMap((n) => [].concat(n['@type']));

@@ -204,6 +204,11 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   .dv-photo { margin: 0; border-radius: var(--radius-m); overflow: hidden; border: 1px solid var(--dv-grid); background: var(--surface); max-width: 520px; }
   .dv-photo img { display: block; width: 100%; height: auto; }
   .dv-photo figcaption, .dv-scheme figcaption, .dv-strip figcaption { padding: 8px 12px 10px; font-size: var(--fs-small); color: var(--muted); }
+  .dv-todo-photo { margin: 0; max-width: 520px; border-radius: var(--radius-m); overflow: hidden; border: 2px dashed var(--todo-line); background: var(--surface); }
+  .dv-todo-photo__box { aspect-ratio: 4 / 3; display: grid; place-content: center; gap: 4px; text-align: center; background: repeating-radial-gradient(circle at 50% 50%, var(--todo-bg) 0 2px, transparent 2px 9px), var(--bg-alt); color: var(--todo-fg); }
+  .dv-todo-photo__box b { font-size: 28px; font-weight: var(--fw-black); letter-spacing: .04em; }
+  .dv-todo-photo__box span { font-size: var(--fs-small); font-weight: var(--fw-semi); }
+  .dv-todo-photo figcaption { padding: 8px 12px 10px; font-size: var(--fs-small); color: var(--muted); }
   .dv-strip { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dv-strip .dv-photo { max-width: none; }
   @media (max-width: 599px) { .dv-strip { grid-template-columns: 1fr 1fr; } .dv-strip .dv-photo:last-child { grid-column: 1 / -1; } }

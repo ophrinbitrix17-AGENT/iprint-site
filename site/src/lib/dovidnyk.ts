@@ -10,6 +10,10 @@ const file = (name: string) => raw[`../content/dovidnyk/${name}.md`] ?? '';
 
 export const ILLUSTRATION = '[[ILLUSTR]]';
 
+/** Фото, которые ещё нужно снять: номер, что снять, раздел. Порядок стабилен (разделы разбираются по порядку). */
+export const photoTodo: { n: number; text: string; page: string }[] = [];
+let currentPage = '';
+
 /** «1 питання / 3 питання / 9 питань» */
 export const qWord = (n: number) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'питання' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'питання' : 'питань'}`; };
 
@@ -81,6 +85,9 @@ function sectionAlias(name: string): string | undefined {
   if (/^dtf/.test(n)) return '/dovidnyk/dtf/';
   if (/вишивк/.test(n)) return '/dovidnyk/vyshyvka/';
   if (/^догляд/.test(n)) return '/dovidnyk/dohliad/';
+  if (/^пошиття|^пошив/.test(n)) return '/dovidnyk/poshyttia/';
+  if (/^варіанти/.test(n)) return '/dovidnyk/varianty-druku/';
+  if (/^як проходить замовлення|^як замовити/.test(n)) return '/dovidnyk/yak-zamovyty/';
   return undefined;
 }
 
@@ -108,7 +115,14 @@ export function render(md: string, opts: { illustration?: string; shortLabel?: s
     const l = lines[i];
     if (!l.trim() || /^---+\s*$/.test(l.trim())) { i++; continue; }
     if (l.trim() === ILLUSTRATION) { out.push(opts.illustration ?? ''); i++; continue; }
-    const blk = l.match(BLOCK); if (blk) { out.push(`<!--MEDIA:${encodeURIComponent(blk[1].trim())}-->`); i++; continue; }
+    const blk = l.match(BLOCK);
+    if (blk) {
+      let key = blk[1].trim();
+      // фото ещё нет (описание без файла) → сквозной номер заглушки «ФОТО N» для съёмки (владелец 04.12)
+      const ph = key.match(/^ФОТО:\s*([^|]+?)\s*$/);
+      if (ph && !/\.(jpe?g|png|webp|avif)$/i.test(ph[1])) { photoTodo.push({ n: photoTodo.length + 1, text: ph[1], page: currentPage }); key = `ЗАГЛУШКА|${photoTodo.length}|${ph[1]}`; }
+      out.push(`<!--MEDIA:${encodeURIComponent(key)}-->`); i++; continue;
+    }
     if (/^\|/.test(l)) { const r: string[] = []; while (i < lines.length && /^\|/.test(lines[i])) r.push(lines[i++]); out.push(table(r)); continue; }
     if (/^\s*[-*] /.test(l)) { const r: string[] = []; while (i < lines.length && /^\s*[-*] /.test(lines[i])) r.push(lines[i++].replace(/^\s*[-*] /, '')); out.push(`<ul>${r.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`); continue; }
     if (/^\s*\d+[.)] /.test(l)) { const r: string[] = []; while (i < lines.length && /^\s*\d+[.)] /.test(lines[i])) r.push(lines[i++].replace(/^\s*\d+[.)] /, '')); out.push(`<ol>${r.map((x) => `<li>${inline(x)}</li>`).join('')}</ol>`); continue; }
@@ -170,7 +184,7 @@ export function illustrationHtml(): string {
 
 const ropts = () => ({ illustration: illustrationHtml(), shortLabel: meta.ui.shortAnswer, seeLabel: meta.ui.seeAlso });
 
-export const sections: Section[] = pre.map((s: any) => ({
+export const sections: Section[] = pre.map((s: any) => (currentPage = s.nav, {
   slug: s.slug, h1: s.h1, nav: s.nav, icon: s.icon, title: s.title, description: s.description,
   leadHtml: render(s.lead, ropts()), leadPlain: plain(s.lead.split('\n').find((l: string) => l.trim() && !/^\|/.test(l)) ?? ''),
   questions: s.qRaw.map((q: any) => {
