@@ -125,6 +125,7 @@ test.describe('Довідник', () => {
   });
 
   test('доступность (axe): раздел и словник — светлая и тёмная тема', async ({ page }) => {
+    test.slow(); // 6 прогонов axe; WebKit на слабой машине не укладывается в 30 с (09.12)
     for (const p of ['/dovidnyk/', '/dovidnyk/sposoby-druku/', '/dovidnyk/slovnyk/']) {
       for (const theme of ['light', 'dark']) {
         await page.goto(p);
