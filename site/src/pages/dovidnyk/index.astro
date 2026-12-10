@@ -91,7 +91,8 @@ const schema = [
   .dvh__card :global(.dvh__arrow) { width: 20px; height: 20px; flex: none; color: var(--accent-ink); transition: transform var(--t-mid) var(--ease); }
   .dvh__card:hover :global(.dvh__arrow) { transform: translateX(4px); }
   .dvh__faq { display: grid; gap: 12px; }
-  .dvh__fq { padding: 16px 18px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; justify-items: start; }
+  .dvh__fq { padding: 16px 18px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .dvh__fq > :global(.dv-see__link) { margin-top: auto; }   /* аудит-1012 №10: «Докладніше» внизу у всех карточек ряда, без пустот внутри текста */
   .dvh__fq h3 { font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; }
   .dvh__fq p { color: var(--muted); }
   .dvh__more { margin-top: 12px; }
@@ -99,6 +100,9 @@ const schema = [
   .dvh__terms > div { padding: 14px 16px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
   .dvh__terms dt a { font-weight: var(--fw-bold); text-decoration: underline; text-underline-offset: 3px; }
   .dvh__terms dd { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-small); }
-  @media (min-width: 700px) { .dvh__cards, .dvh__faq, .dvh__terms { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 700px) {
+    .dvh__cards, .dvh__faq, .dvh__terms { grid-template-columns: 1fr 1fr; }
+    .dvh__fq:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* одинокая последняя карточка — во всю ширину */
+  }
   @media (prefers-reduced-motion: reduce) { .dvh__card, .dvh__card :global(.dvh__arrow) { transition: none; } .dvh__card:hover { transform: none; } }
 </style>

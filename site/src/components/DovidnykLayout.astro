@@ -73,7 +73,7 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
       </div>
     </aside>
 
-    <div class="dv-main" id="dv-content" tabindex="-1">
+    <div class="dv-main" id="dv-content" tabindex="-1" data-protect>
       <header class="dv-head">
         <nav class="crumbs" aria-label={site.ui.breadcrumbs}>
           <ol role="list">
@@ -101,8 +101,23 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   const drawer = document.querySelector<HTMLElement>("[data-dv-drawer]");
   const btn = drawer?.querySelector<HTMLButtonElement>(".dv-drawer__btn");
   const wide = window.matchMedia("(min-width: 1024px)");
-  const setOpen = (open: boolean) => { drawer?.classList.toggle("is-open", open); btn?.setAttribute("aria-expanded", String(open)); document.body.classList.toggle("menu-open", open && !wide.matches); };   // нижняя панель прячется, пока открыт список (как у главного меню)
+  const setOpen = (open: boolean) => { drawer?.classList.toggle("is-open", open); if (open) drawer?.closest(".dv-side")?.classList.remove("is-tucked"); btn?.setAttribute("aria-expanded", String(open)); document.body.classList.toggle("menu-open", open && !wide.matches); };   // нижняя панель прячется, пока открыт список (как у главного меню)
   btn?.addEventListener("click", () => setOpen(!drawer!.classList.contains("is-open")));
+  // панель «Зміст» на телефоне: прокрутка вниз — прячется под шапку, вверх — возвращается (аудит-1012 №1).
+  // Не прячется у самого верха страницы и пока список открыт.
+  const side = document.querySelector<HTMLElement>(".dv-side");
+  if (side) {
+    let lastY = window.scrollY, tick = 0;
+    const tuck = () => {
+      tick = 0;
+      const y = window.scrollY, dy = y - lastY;
+      if (wide.matches || drawer?.classList.contains("is-open") || y < 160) { side.classList.remove("is-tucked"); lastY = y; return; }
+      if (Math.abs(dy) < 8) return;   // мелкое дрожание пальца не считаем
+      side.classList.toggle("is-tucked", dy > 0);
+      lastY = y;
+    };
+    window.addEventListener("scroll", () => { if (!tick) tick = requestAnimationFrame(tuck); }, { passive: true });
+  }
   drawer?.querySelector(".dv-nav")?.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("a") && !wide.matches) setOpen(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawer?.classList.contains("is-open")) { setOpen(false); btn?.focus(); } });
   if (links.length) {
@@ -144,7 +159,9 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   .dv-main { min-width: 0; color: var(--dv-text); }
   .dv-body p, .dv-body li, .dv-lead { font-weight: 400; }
   .dv-main:focus { outline: none; }
-  .dv-side { position: sticky; top: var(--header-h); z-index: 20; margin-inline: calc(-1 * var(--gutter)); background: var(--bg); border-bottom: 1px solid var(--line); }
+  .dv-side { position: sticky; top: var(--header-h); z-index: 20; margin-inline: calc(-1 * var(--gutter)); background: var(--bg); border-bottom: 1px solid var(--line); transition: transform var(--t-mid) var(--ease); }
+  /* аудит-1012 №1: на телефоне панель «Зміст» уезжает под шапку при прокрутке вниз и возвращается при прокрутке вверх */
+  .dv-side.is-tucked:not(:focus-within) { transform: translateY(calc(-100% - 1px)); }
 
   /* --- телефон и планшет: кнопка «Зміст Довідника» */
   .dv-drawer__btn { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px var(--gutter); cursor: pointer; list-style: none; }
@@ -202,7 +219,7 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   .dv-head__top { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
   .dv-head__eyebrow { font-size: var(--fs-small); font-weight: var(--fw-bold); color: var(--accent-ink); letter-spacing: .02em; }
   .dv-photo { margin: 0; border-radius: var(--radius-m); overflow: hidden; border: 1px solid var(--dv-grid); background: var(--surface); max-width: 520px; }
-  .dv-photo img { display: block; width: 100%; height: auto; }
+  .dv-photo img { display: block; width: 100%; height: auto; background: var(--img-ph); }   /* фон, пока фото грузится (аудит-1012 №8) */
   .dv-photo figcaption, .dv-scheme figcaption, .dv-strip figcaption { padding: 8px 12px 10px; font-size: var(--fs-small); color: var(--muted); }
   .dv-todo-photo { margin: 0; max-width: 520px; border-radius: var(--radius-m); overflow: hidden; border: 2px dashed var(--todo-line); background: var(--surface); }
   .dv-todo-photo__box { aspect-ratio: 4 / 3; display: grid; place-content: center; gap: 4px; text-align: center; background: repeating-radial-gradient(circle at 50% 50%, var(--todo-bg) 0 2px, transparent 2px 9px), var(--bg-alt); color: var(--todo-fg); }
@@ -248,7 +265,13 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   mark.check { font-size: .78em; color: var(--todo-fg); background: var(--todo-bg); border-radius: 4px; padding: 1px 5px; text-decoration: none; border-bottom: 2px dashed var(--todo-line); white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .check__q { font-weight: var(--fw-medium); }
 
-  .dv-table { overflow-x: auto; border-radius: var(--radius-m); border: 1px solid var(--dv-grid); background: var(--surface); }
+  .dv-table { overflow-x: auto; border-radius: var(--radius-m); border: 1px solid var(--dv-grid);
+    /* аудит-1012 №7: тень у правого края, пока таблицу можно листать вбок. «Заслонка» (local) едет вместе с концом таблицы
+       и закрывает тень (scroll), когда долистали до конца или таблица помещается целиком. */
+    background:
+      linear-gradient(90deg, transparent, var(--surface) 12px) right center / 40px 100% no-repeat local,
+      linear-gradient(270deg, var(--dv-scroll-shadow), transparent) right center / 16px 100% no-repeat scroll,
+      var(--surface); }
   .dv-table:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .dv-table table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); line-height: 1.45; }
   .dv-table th, .dv-table td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--dv-grid); border-right: 1px solid var(--dv-grid); }
@@ -298,12 +321,13 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
     .dv { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 48px; align-items: start; padding-top: 32px; }
     .dv-side { top: calc(var(--header-h) + 16px); margin: 0 0 0 -6px; padding-left: 6px; border: 0; max-height: calc(100vh - var(--header-h) - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; }
     .dv-drawer__btn { display: none; }
+    .dv-side.is-tucked:not(:focus-within) { transform: none; }
     .dv-drawer > .dv-nav { display: grid !important; max-height: none; overflow: visible; padding: 0 0 24px; border: 0; }
     .dv-head { padding-top: 0; }
   }
   @media (min-width: 1280px) { .dv { grid-template-columns: 300px minmax(0, 1fr); gap: 64px; } }
   @media (prefers-reduced-motion: reduce) {
     .dv-nav__sec.is-open .dv-nav__qs { animation: none; }
-    .dv-see__link svg, .dv-pn svg, .dv-drawer__chev, .dv-nav__chev { transition: none; }
+    .dv-see__link svg, .dv-pn svg, .dv-drawer__chev, .dv-nav__chev, .dv-side { transition: none; }
   }
 </style>

@@ -25,6 +25,7 @@ async function fillBasic(page: Page, name: string, contact = '0939013050') {
   await page.goto('/#zapyt');
   await page.fill('#lead-name', name);
   await page.fill('#lead-contact', contact);
+  await page.locator('#lead-consent').check();
 }
 
 test.describe('Форма заявки', () => {
@@ -34,6 +35,7 @@ test.describe('Форма заявки', () => {
     await page.locator('.lead-form__submit').click();
     await expect(page.locator('#lead-name-err')).toBeVisible();
     await expect(page.locator('#lead-contact-err')).toBeVisible();
+    await expect(page.locator('#lead-consent-err')).toBeVisible();
     await expect(page.locator('#lead-name')).toBeFocused();
     await expect(page.locator('#lead-name')).toHaveAttribute('aria-invalid', 'true');
     const border = await page.locator('#lead-name').evaluate((el) => getComputedStyle(el).borderTopColor);
@@ -132,16 +134,73 @@ test.describe('Форма заявки', () => {
     await page.goto('/#zapyt');
     await page.fill('#lead-name', uid());
     await page.fill('#lead-contact', '0939013050');
+    await page.locator('#lead-consent').check();
     await page.locator('.lead-form__submit').click();
     await expect(page).toHaveURL(/\/dyakuyemo\/$/);
     await expect(page.locator('h1')).toContainText('Дякуємо');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     await page.goto('/#zapyt');
-    await page.locator('.lead-form__submit').click();               // пустая форма
-    await expect(page).toHaveURL(/\/pomylka\/$/);
+    await page.locator('.lead-form__submit').click();               // пустая форма: браузер сам не отправляет (required), остаёмся на странице
+    await expect(page).toHaveURL(/#zapyt$/);
+    // ошибка на сервере без JS (например, нет согласия) → отдельная страница ошибки
+    const res = await ctx.request.post('/api/lead', { multipart: { name: uid(), contact: '0939013050' }, maxRedirects: 0 });
+    expect(res.status()).toBe(303);
+    expect(res.headers()['location']).toMatch(/\/pomylka\/$/);
+    await page.goto(res.headers()['location']);
     await expect(page.locator('h1')).toContainText('не вдалося');
+    await expect(page.locator('main')).toContainText('згоду');
     await ctx.close();
+  });
+
+  test('согласие: по умолчанию не отмечено, без него — ошибка у галочки, ссылка на политику в подписи', async ({ page }) => {
+    await page.goto('/#zapyt');
+    await page.locator('[data-lead][data-ready]').waitFor({ state: 'attached' });
+    const box = page.locator('#lead-consent');
+    await expect(box).not.toBeChecked();
+    await expect(box).toHaveAttribute('required', '');
+    await expect(page.getByLabel(/Погоджуюсь з Політикою конфіденційності та обробкою моїх персональних даних/)).toHaveCount(1);
+    await expect(page.locator('label[for="lead-consent"] a')).toHaveAttribute('href', '/polityka-konfidentsiinosti/');
+    await page.fill('#lead-name', uid());
+    await page.fill('#lead-contact', '0939013050');
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('#lead-consent-err')).toBeVisible();
+    await expect(page.locator('#lead-consent-err')).toContainText('згоду');
+    await expect(box).toHaveAttribute('aria-invalid', 'true');
+    await expect(box).toBeFocused();
+    await expect(page.locator('[data-lead-status]')).toBeEmpty();
+    await box.check();
+    await expect(page.locator('#lead-consent-err')).toBeHidden();
+  });
+
+  test('обработчик без согласия отвечает 400 и ничего не отправляет в Telegram', async ({ request }) => {
+    const name = uid();
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, contact: '0939013050' } });
+    expect(r.status()).toBe(400);
+    expect(await r.json()).toMatchObject({ ok: false, error: 'consent', field: 'consent' });
+    const log = await (await request.get(`${MOCK}/__log`)).json() as { body: string }[];
+    expect(log.some((m) => m.body.includes(name))).toBe(false);
+  });
+
+  test('боевой сайт без токена Telegram — ошибка 502, а не «тестовый режим»; клиент видит ошибку', async ({ page, request }) => {
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json', 'x-lead-test': 'prod-no-telegram' }, multipart: { name: uid(), contact: '0939013050', consent: '1' } });
+    expect(r.status()).toBe(502);
+    expect(await r.json()).toMatchObject({ ok: false, error: 'delivery' });
+    // в браузере — та же ошибка, что и при сбое Telegram
+    await page.route('**/api/lead', (route) => route.continue({ headers: { ...route.request().headers(), 'x-lead-test': 'prod-no-telegram' } }));
+    await fillBasic(page, uid());
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('[data-lead-status]')).toContainText('Не вдалося надіслати');
+    await expect(page.locator('[data-lead-status]')).toHaveClass(/--err/);
+  });
+
+  test('боевые адреса в обработчике совпадают с адресом сайта', () => {
+    const site = JSON.parse(fs.readFileSync('src/content/site.json', 'utf8'));
+    const host = new URL(site.url).hostname;
+    const worker = fs.readFileSync('worker/index.ts', 'utf8');
+    expect(worker).toContain(`PROD_HOSTS = ['${host}', 'www.${host}']`);
   });
 
   test('чужой или «null» Origin — отказ, без падения обработчика', async ({ request }) => {

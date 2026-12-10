@@ -5,9 +5,15 @@
  * Секреты (только в Cloudflare, не в коде):
  *   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID — бот и чат для заявок;
  *   TURNSTILE_SECRET — защита от ботов (вместе с переменной сборки PUBLIC_TURNSTILE_SITEKEY).
- * Нет токена → ТЕСТОВЫЙ РЕЖИМ: заявка проверяется и принимается, но никуда не отправляется
- * (в лог пишется только факт и длины полей — без персональных данных).
+ * Нет токена или чата:
+ *   - на боевом домене (PROD_HOSTS) → ошибка 502 + console.error: заявка не должна «молча» теряться (аудит 01.12, п. 1.2);
+ *   - на превью/тестовых адресах (workers.dev, localhost) → ТЕСТОВЫЙ РЕЖИМ: заявка проверяется и принимается,
+ *     но никуда не отправляется (в лог — только факт и длины полей, без персональных данных).
+ * Боевой режим Worker определяет по адресу запроса: переменные сборки (SITE_ENV, WORKERS_CI_BRANCH) Worker во время работы не видит.
  */
+
+/** Боевые адреса сайта (site.json → url и www). */
+export const PROD_HOSTS = ['iprint.com.ua', 'www.iprint.com.ua'];
 
 export interface Env {
   ASSETS: Fetcher;
@@ -18,6 +24,7 @@ export interface Env {
   TURNSTILE_SECRET?: string;
   LEAD_MAX_FILE_MB?: string;         // должен совпадать с site.json → lead.maxFileMb (проверяется тестом)
   LEAD_RATE_DISABLED?: string;       // '1' — только для автотестов
+  LEAD_TEST_HOOKS?: string;          // '1' — только для автотестов: заголовок x-lead-test=prod-no-telegram имитирует боевой сайт без токена
 }
 
 const FILE_EXT = ['pdf', 'ai', 'eps', 'svg', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'psd', 'cdr', 'zip', 'rar', '7z', 'webp'];
@@ -27,7 +34,7 @@ const TG_TIMEOUT_MS = 15_000;
 const TG_FILE_TIMEOUT_MS = 60_000;   // загрузка файла до 20 МБ
 
 type Lead = { name: string; contact: string; needs: string[]; qty: string; comment: string; page: string; file: File | null };
-type ErrorCode = 'required' | 'contact-short' | 'file-size' | 'file-type' | 'captcha' | 'rate' | 'origin' | 'format' | 'too-large' | 'delivery';
+type ErrorCode = 'required' | 'consent' | 'contact-short' | 'file-size' | 'file-type' | 'captcha' | 'rate' | 'origin' | 'format' | 'too-large' | 'delivery';
 type Result = { ok: true; test?: boolean; fileFailed?: boolean } | { ok: false; error: ErrorCode; field?: string };
 
 export default {
@@ -97,6 +104,8 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
   if (!lead.name) return respond({ ok: false, error: 'required', field: 'name' }, 400);
   if (!lead.contact) return respond({ ok: false, error: 'required', field: 'contact' }, 400);
   if (lead.contact.replace(/[^\p{L}\p{N}]/gu, '').length < 4) return respond({ ok: false, error: 'contact-short', field: 'contact' }, 400);
+  // Согласие с Политикой конфиденциальности и обработкой персональных данных — обязательно
+  if (!str(form.get('consent'))) return respond({ ok: false, error: 'consent', field: 'consent' }, 400);
 
   const f = form.get('file');
   if (f instanceof File && f.size > 0) {
@@ -106,8 +115,15 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
     lead.file = f;
   }
 
-  // Тестовый режим: бот ещё не подключён. В лог — без персональных данных.
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+  // Бот не подключён (нет токена или чата)
+  const simulate = env.LEAD_TEST_HOOKS === '1' && req.headers.get('x-lead-test') === 'prod-no-telegram';
+  if (simulate || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    // Боевой сайт: заявку принять некуда — честная ошибка клиенту (он позвонит) и тревога в логах Cloudflare.
+    if (simulate || PROD_HOSTS.includes(new URL(req.url).hostname)) {
+      console.error('[lead:telegram-not-configured]', JSON.stringify({ token: Boolean(env.TELEGRAM_BOT_TOKEN), chat: Boolean(env.TELEGRAM_CHAT_ID) }));
+      return respond({ ok: false, error: 'delivery' }, 502);
+    }
+    // Превью: тестовый режим. В лог — без персональных данных.
     console.log('[lead:test-mode]', JSON.stringify({
       nameLen: lead.name.length, contactLen: lead.contact.length, needs: lead.needs.length,
       qty: Boolean(lead.qty), commentLen: lead.comment.length, file: lead.file ? lead.file.size : 0,

@@ -4,6 +4,6 @@ import ServiceMessage from '../components/ServiceMessage.astro';
 import pages from '../content/service-pages.json';
 const t = pages.notFound;
 ---
-<Base title={t.title} description={t.text} noindex>
+<Base title={t.title} description={t.text} noindex hideStickyBar>
   <ServiceMessage h1={t.h1} text={t.text} back={t.back} />
 </Base>

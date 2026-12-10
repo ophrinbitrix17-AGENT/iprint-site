@@ -16,7 +16,7 @@ const turnstileKey = import.meta.env.PUBLIC_TURNSTILE_SITEKEY as string | undefi
 const formats = site.lead.fileExt.filter((e) => e !== 'jpeg' && e !== 'tif').map((e) => e.toUpperCase()).join(', ');
 const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}', formats);
 ---
-<form class="lead-form" id="zapyt-forma" aria-labelledby="lead-form-title" action="/api/lead" method="post" enctype="multipart/form-data" novalidate data-lead
+<form class="lead-form" id="zapyt-forma" aria-labelledby="lead-form-title" action="/api/lead" method="post" enctype="multipart/form-data" data-lead
   data-max-mb={maxMb} data-ext={site.lead.fileExt.join(',')}
   data-msgs={JSON.stringify({ sending: f.sending, success: f.success, successTest: f.successTest, fileFailed: f.fileFailed, submit: f.submit, errors: Object.fromEntries(Object.entries(f.errors).map(([k, v]) => [k, fill(v)])) })}>
   <h3 class="lead-form__title" id="lead-form-title">{f.title}</h3>
@@ -75,7 +75,14 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
 
   {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-language="uk"></div>}
 
-  <p class="lead-form__consent">{f.consent} <a href={site.legal.privacyHref}>{site.ui.privacyLink}</a>.</p>
+  {/* согласие обязательно (проверяет и браузер, и обработчик); по умолчанию не отмечено */}
+  <div class="field lead-form__consent">
+    <div class="consent">
+      <input id="lead-consent" name="consent" type="checkbox" value="1" required aria-describedby="lead-consent-err" />
+      <label for="lead-consent">{f.consent.before} <a href={site.legal.privacyHref} target="_blank" rel="noopener">{f.consent.link}</a> {f.consent.after} <span aria-hidden="true">*</span></label>
+    </div>
+    <p class="field__err" id="lead-consent-err" hidden></p>
+  </div>
   <button class="btn btn--primary lead-form__submit" type="submit">{f.submit}</button>
   <p class="lead-form__status" role="status" aria-live="polite" data-lead-status></p>
   <p class="lead-form__alt">{site.ui.orCall} <a href={`tel:${site.phone}`}>{site.phoneDisplay}</a></p>
@@ -85,6 +92,7 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
 <script>
   const form = document.querySelector<HTMLFormElement>('[data-lead]');
   if (form) {
+    form.noValidate = true;   // с JS — свои сообщения; без JS работает встроенная проверка браузера (required)
     const msgs = JSON.parse(form.dataset.msgs ?? '{}');
     const maxMb = Number(form.dataset.maxMb ?? '20');
     const exts = (form.dataset.ext ?? '').split(',');
@@ -111,12 +119,14 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
       return null;
     };
     fileIn?.addEventListener('change', () => { showFile(); setErr('file', fileError()); });
+    const consent = form.querySelector<HTMLInputElement>('#lead-consent');
+    consent?.addEventListener('change', () => { if (consent.checked) setErr('consent', null); });
     form.addEventListener('reset', () => setTimeout(showFile));
 
     form.dataset.ready = '1';   // обработчики подключены (для автотестов)
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      ['name', 'contact', 'file'].forEach((f) => setErr(f, null));
+      ['name', 'contact', 'file', 'consent'].forEach((f) => setErr(f, null));
       status.className = 'lead-form__status';
       status.textContent = '';
       // проверка в браузере: обязательные поля и файл
@@ -127,6 +137,7 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
       }
       const fe = fileError();
       if (fe) { setErr('file', fe); first ??= fileIn; }
+      if (consent && !consent.checked) { setErr('consent', msgs.errors.consent); first ??= consent; }
       if (first) { first.focus(); return; }
 
       if (elapsed) elapsed.value = String(Math.round(performance.now() - started));
@@ -190,8 +201,12 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
   .chip input:focus-visible + span { outline: 2.5px solid var(--focus); outline-offset: 2px; }
 
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-  .lead-form__consent { font-size: var(--fs-small); color: var(--muted); }
-  .lead-form__consent a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .consent { display: flex; align-items: flex-start; gap: 10px; }
+  .consent input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--chip-on-bg); cursor: pointer; }
+  .consent input:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+  .consent input[aria-invalid="true"]:not(:focus-visible) { outline: 2px solid var(--danger); outline-offset: 2px; }
+  .consent label { font-size: var(--fs-small); color: var(--text); line-height: 1.45; cursor: pointer; }
+  .consent label a { color: var(--text); font-weight: var(--fw-semi); text-decoration: underline; text-underline-offset: 3px; }
   .lead-form__submit { width: 100%; }
   .lead-form__submit:disabled { opacity: .7; cursor: progress; }
   /* область статуса всегда в дереве доступности; оформление — только когда есть текст */

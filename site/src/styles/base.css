@@ -99,3 +99,12 @@ ul, ol { margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; scroll-behavior: auto !important; }
 }
+
+/* Защита фото от «Сохранить как» (владелец 10.12.2026): без перетаскивания, выделения и долгого нажатия iOS. Скрипт — в Base.astro. */
+[data-protect] img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* Плашка «сайт переехал» (только с ?utm_source=…iprint.od.ua; скрипт — в Base.astro). В потоке под шапкой — шапка её не закрывает. */
+.moved { display: flex; align-items: center; gap: 12px; padding: 8px max(var(--gutter), env(safe-area-inset-right)) 8px max(var(--gutter), env(safe-area-inset-left)); background: var(--bg-alt); color: var(--text); border-bottom: 1px solid var(--line); box-shadow: inset 4px 0 0 var(--accent); font-size: var(--fs-small); line-height: 1.4; }
+.moved__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.moved__close { flex: none; display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.moved__close:hover { color: var(--text); background: var(--surface); }

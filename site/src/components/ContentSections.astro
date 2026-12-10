@@ -2,7 +2,7 @@
 /** Текстовые разделы страницы из данных: заголовок H2 + справка «параметр — значение» (facts) и/или абзацы и/или список. listFrom — список из карточек главной (услуги/технологии). */
 import home from '../content/home.json';
 import site from '../content/site.json';
-interface Section { h2: string; facts?: { label: string; value?: string; from?: 'address' }[]; paragraphs?: string[]; list?: string[]; listFrom?: string }
+interface Section { h2: string; facts?: { label: string; value?: string; from?: 'address' }[]; paragraphs?: string[]; list?: string[]; listFrom?: string; after?: string[] }
 interface Props { sections: Section[] }
 const { sections } = Astro.props;
 const fromHome = (k?: string) => {
@@ -17,6 +17,7 @@ const fromHome = (k?: string) => {
       {s.facts && <dl class="cs__facts">{s.facts.map((x) => <div class="cs__fact"><dt>{x.label}</dt><dd>{x.from ? site[x.from] : x.value}</dd></div>)}</dl>}
       {s.paragraphs?.map((p) => <p>{p}</p>)}
       {(s.list || s.listFrom) && <ul class="cs__list" role="list">{(s.list ?? fromHome(s.listFrom)).map((li) => <li>{li}</li>)}</ul>}
+      {s.after?.map((p) => <p class="cs__after">{p}</p>)}
     </section>
   ))}
 </div>
@@ -31,7 +32,7 @@ const fromHome = (k?: string) => {
     .cs__s--facts { grid-column: 2; grid-row: 1 / span var(--facts-span);   /* текстовые строки + последняя 1fr: лишняя высота справки уходит вниз, ритм разделов слева ровный (перепроверка 01.12) */ position: sticky; top: calc(var(--header-h) + 24px); }
   }
   .cs__h2 { font-size: var(--fs-h2-sm); font-weight: var(--fw-black); letter-spacing: -.01em; line-height: 1.15; margin-bottom: 12px; }
-  .cs__s p + p { margin-top: 12px; }
+  .cs__s p + p, .cs__list + .cs__after, p + .cs__list { margin-top: 12px; }
   .cs__list { display: grid; gap: 10px; list-style: none; }
   .cs__list li { position: relative; padding-left: 22px; }
   .cs__list li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--muted); }

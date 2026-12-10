@@ -231,3 +231,25 @@ test.describe('Главная', () => {
     }
   });
 });
+
+test.describe('плашка «сайт переїхав» (редирект со старого домена)', () => {
+  test('нет без метки; есть с utm_source=…iprint.od.ua; закрывается и не возвращается в сессии', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('[data-moved]')).toHaveCount(0);
+    await page.goto('/?utm_source=notiprint.od.ua');
+    await expect(page.locator('[data-moved]')).toHaveCount(0);   // чужой домен — не показываем
+    await page.goto('/?utm_source=iprint.od.ua&utm_medium=redirect&utm_campaign=novyi-sait');
+    const box = page.locator('[data-moved]');
+    await expect(box).toBeVisible();
+    await expect(box).toContainText('iprint.com.ua');
+    expect(new URL(page.url()).searchParams.get('utm_source')).toBe('iprint.od.ua');   // метки остаются для аналитики (владелец 10.12)
+    const top = await box.evaluate((el) => el.getBoundingClientRect().top);
+    const hdr = await page.locator('.hdr').evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(top).toBeGreaterThanOrEqual(hdr - 1);   // не под шапкой
+    await box.getByRole('button', { name: 'Закрити' }).click();
+    await expect(box).toHaveCount(0);
+    await expect(page.locator('main h1')).toBeFocused();   // фокус не теряется после закрытия
+    await page.goto('/kontakty/?utm_source=happy.iprint.od.ua');
+    await expect(page.locator('[data-moved]')).toHaveCount(0);   // закрыта — в этой сессии больше не показываем
+  });
+});

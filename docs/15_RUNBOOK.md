@@ -48,8 +48,9 @@ cd "D:\!DSD\Software\Site\AGENT"; powershell -ExecutionPolicy Bypass -File .\pub
 - Слитые ветки удалять сразу (`git branch -d`); `git branch` должен показывать только `main` и текущую.
 
 ## 8. До боевого запуска (только после «да» владельца) — подготовить заранее
-- Боевой режим — только для ветки `main`: `prod = SITE_ENV==='production' && WORKERS_CI_BRANCH==='main'` (`scripts/postbuild.mjs`, `Base.astro`).
-- Worker: на боевой сборке без `TELEGRAM_BOT_TOKEN` — ошибка 502 + лог, а не тихий `{ok:true,test:true}`.
+- ✓ 10.12: боевой режим — только для ветки `main`: `SITE_ENV==='production' && WORKERS_CI_BRANCH==='main'` (одно правило — `site/src/lib/build-env.mjs`; локально проверить — `PROD_FORCE=1`, см. `site/README.md`).
+- ✓ 10.12: Worker на iprint.com.ua/www без секретов Telegram — 502 + лог `[lead:telegram-not-configured]`.
+- **Порядок в день запуска:** 1) снять `draft: true` в `site/src/content/dovidnyk/index.json` → main → push; 2) только потом владелец ставит `SITE_ENV=production` в Cloudflare (Build variables). Иначе боевая сборка остановится на проверке черновика и сайт не обновится. 3) Подключить домен; 4) пробная заявка; 5) переадресация старого сайта — `docs/21`.
 - Превью веток в Workers Builds (Settings → Build → Branch control → Enable Preview Builds): ветка → push ветки → ссылка превью → «ок» → `main`. Переход необратим, у превью свои переменные; ссылки превью закрыть Cloudflare Access или следить за noindex.
 - После подключения домена — `workers_dev: false` (иначе копия сайта на workers.dev).
 - Заявки: группа Telegram на 2+ менеджеров, запасной канал при сбое, пробная заявка раз в неделю (`audit-0112` п. 4.2 — решение владельца).

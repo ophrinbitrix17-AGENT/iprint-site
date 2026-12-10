@@ -13,6 +13,9 @@ for (const path of Object.keys(files)) {
   }
 }
 
+/** Самый широкий вариант фото, который отдаёт сайт (решение владельца 10.12.2026); исходник не растягиваем. */
+export const MAX_PHOTO_W = 1200;
+
 export function img(key: string | null | undefined): ImageMetadata | null {
   if (!key) return null;
   const hit = files[`/src/assets/images/${key}`];

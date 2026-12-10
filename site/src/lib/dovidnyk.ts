@@ -4,6 +4,7 @@
  * Формат раздела: «# H1», вводный текст, затем «## Питання?» → «**Коротка відповідь.** …» → подробности → «**Див. також:** …».
  */
 import meta from '../content/dovidnyk/index.json';
+import { isProductionBuild } from './build-env.mjs';
 
 const raw = import.meta.glob('../content/dovidnyk/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const file = (name: string) => raw[`../content/dovidnyk/${name}.md`] ?? '';
@@ -152,7 +153,7 @@ function parseSection(slug: string): Omit<Section, 'questions'> & { qRaw: { titl
 }
 
 // Боевая сборка не должна выпускать черновик: пометки «[підтвердити]» и флаг draft — только для превью.
-if (process.env.SITE_ENV === 'production') {
+if (isProductionBuild()) {
   const left = Object.entries(raw).filter(([, t]) => new RegExp(MARK.source, 'i').test(t)).map(([f]) => f);
   if (meta.draft || left.length) throw new Error(`Довідник: черновик в боевой сборке (draft=${meta.draft}; пометки в ${left.join(', ') || '—'})`);
 }

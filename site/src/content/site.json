@@ -13,7 +13,7 @@
   "email": "office@iprint.od.ua",
   "_emailTodo": "ДОРАБОТАТЬ: заменить на office@iprint.com.ua, когда почта на новом домене будет создана",
   "telegram": "https://t.me/iprintmanager",
-  "instagram": null,
+  "instagram": "https://www.instagram.com/iprint_odessa",
   "hours": "Пн–Пт, 9:00–18:00",
   "openingHours": { "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "09:00", "closes": "18:00" },
   "address": "вул. Праведників Світу, 1, Одеса",
@@ -59,6 +59,8 @@
     "href": "/#zapyt"
   },
   "ui": {
+    "movedNotice": "Наш сайт переїхав: iprint.od.ua → iprint.com.ua. Це офіційний новий сайт iPrint.",
+    "movedClose": "Закрити",
     "skipLink": "Перейти до змісту",
     "homeLink": "iPrint — на головну",
     "mainNav": "Головне меню",
@@ -122,6 +124,10 @@
       {
         "label": "Контакти",
         "href": "/kontakty/"
+      },
+      {
+        "label": "Довідник",
+        "href": "/dovidnyk/"
       }
     ],
     "rights": "Усі права захищені."

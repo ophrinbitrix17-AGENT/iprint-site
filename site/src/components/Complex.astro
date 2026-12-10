@@ -2,23 +2,25 @@
 /** «Комплексні вироби»: тёмная сцена, фото изделия + список признаков текстом в HTML (читаемо на телефоне и для ИИ).
  *  27.11.2026: финальное фото дизайнера с впечатанными подписями (исключение по решению владельца) — поэтому
  *  пункты без номеров (лаймовые точки), а фото по нажатию открывается целиком, чтобы на телефоне прочитать подписи. */
-import { Picture } from 'astro:assets';
-import { img } from '../lib/images';
+import { Picture, getImage } from 'astro:assets';
+import { img, MAX_PHOTO_W } from '../lib/images';
 import site from '../content/site.json';
 import Icon from './Icon.astro';
 interface Props { data: { title: string; intro?: string | null; image?: string | null; imageAlt?: string; callouts: { title: string; text: string }[] } }
 const { data } = Astro.props;
 const photo = img(data.image);
+// по нажатию открывается фото целиком — но не крупнее MAX_PHOTO_W (оригинал не выкладываем, владелец 10.12.2026)
+const full = photo ? await getImage({ src: photo, width: Math.min(photo.width, MAX_PHOTO_W), format: 'webp' }) : null;
 ---
 <section class="section stage" aria-labelledby="complex-title">
   <div class="wrap">
     <h2 class="h2 complex__title" id="complex-title">{data.title}</h2>
     {data.intro && <p class="complex__intro muted">{data.intro}</p>}
     <div class="complex">
-      <div class="complex__media">
+      <div class="complex__media" data-protect>
         {photo && (
-          <a class="complex__zoom" href={photo.src} target="_blank" rel="noopener">
-            <Picture src={photo} alt={data.imageAlt ?? ''} formats={['avif', 'webp']} widths={[480, 768, 1200, 1600]} sizes="(min-width: 900px) 60vw, 100vw" loading="lazy" />
+          <a class="complex__zoom" href={full!.src} target="_blank" rel="noopener">
+            <Picture src={photo} alt={data.imageAlt ?? ''} formats={['avif', 'webp']} widths={[480, 768, MAX_PHOTO_W]} width={Math.min(photo.width, MAX_PHOTO_W)} sizes="(min-width: 900px) 60vw, 100vw" loading="lazy" draggable="false" />
             <span class="visually-hidden">{site.ui.photoFull}</span>
             <span class="complex__hint" aria-hidden="true"><Icon name="zoom" />{site.ui.photoZoom}</span>
           </a>

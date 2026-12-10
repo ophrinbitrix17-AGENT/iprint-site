@@ -1,17 +1,17 @@
 ---
 /** Первый экран: один статичный Hero (без слайдера). Тёмная «сцена». */
 import { Picture } from 'astro:assets';
-import { img } from '../lib/images';
+import { img, MAX_PHOTO_W } from '../lib/images';
 import Icon from './Icon.astro';
 interface Props { data: { eyebrow?: string; title: string; lead?: string; image?: string | null; imageAlt?: string; imageDraft?: string; imageFocus?: string; imageFocusDesktop?: string; primary?: { label: string; href: string }; secondary?: { label: string; href: string } } }
 const { data } = Astro.props;
 const photo = img(data.image);
 ---
 <section class="hero stage" aria-labelledby="hero-title" style={`--focus-m: ${data.imageFocus ?? '50% 50%'}; --focus-d: ${data.imageFocusDesktop ?? data.imageFocus ?? '50% 50%'}`}>
-  <div class="hero__media">
+  <div class="hero__media" data-protect>
     {photo && (
-      <Picture src={photo} alt={data.imageAlt ?? ''} formats={['avif', 'webp']} widths={[480, 768, 1080, 1440]}
-        sizes="(min-width: 900px) 50vw, 100vw" loading="eager" fetchpriority="high" class="hero__img" />
+      <Picture src={photo} alt={data.imageAlt ?? ''} formats={['avif', 'webp']} widths={[480, 768, 1080, MAX_PHOTO_W]} width={Math.min(photo.width, MAX_PHOTO_W)}
+        sizes="(min-width: 900px) 50vw, 100vw" loading="eager" fetchpriority="high" class="hero__img" draggable="false" />
     )}
     {data.imageDraft && <span class="draft hero__draft" aria-hidden="true">{data.imageDraft}</span>}
   </div>

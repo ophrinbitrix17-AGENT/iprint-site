@@ -50,12 +50,25 @@ test.describe('Внутренние страницы', () => {
     expect(sw).toBeLessThanOrEqual(0);
   });
 
+  test('Instagram iprint_odessa: в «Контактах», в подвале и в sameAs разметки', async ({ page }) => {
+    const ig = 'https://www.instagram.com/iprint_odessa';
+    await page.goto('/kontakty/');
+    await expect(page.locator(`main a[href="${ig}"]`).first()).toContainText('@iprint_odessa');
+    await expect(page.locator(`.ftr a[href="${ig}"][aria-label="Instagram"]`)).toHaveCount(1);
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}');
+    const org = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'LocalBusiness');
+    expect(org.sameAs).toEqual([ig]);
+  });
+
   test('«Про компанію»: справка «параметр — значення» с адресом из site.json', async ({ page }) => {
     await page.goto('/pro-kompaniiu/');
     const facts = page.locator('.cs__facts');
     await expect(facts).toBeVisible();
     await expect(facts).toContainText('Айпринт');
     await expect(facts).toContainText('Праведників Світу, 1');
+    await expect(facts).toContainText('Попередній сайт');
+    await expect(facts).toContainText('iprint.od.ua');
+    await expect(facts.locator('a[href*="iprint.od.ua"]')).toHaveCount(0);   // просто текст, не ссылка
     await expect(page.locator('.ph')).not.toContainText('ДОРАБОТАТЬ');
   });
 

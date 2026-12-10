@@ -8,15 +8,32 @@
  *   [[ФОТО: опис без файла]]            — фото ещё не подобрано: ничего не выводится
  */
 import { getImage } from 'astro:assets';
-import { img } from './images';
+import { img, MAX_PHOTO_W } from './images';
 import { esc, meta } from './dovidnyk';
 
-async function photo(key: string, alt: string, caption = '', w = 720): Promise<string> {
+/** Набор ширин для srcset: от ширины показа до 2× (Retina), не шире исходника и не шире MAX_PHOTO_W. */
+export function photoWidths(display: number, srcWidth: number): number[] {
+  const cap = Math.min(srcWidth, MAX_PHOTO_W);
+  const ws = [display, Math.round(display * 1.5), display * 2].map((w) => Math.min(w, cap));
+  return [...new Set(ws)].sort((a, b) => a - b);
+}
+
+/** Фото в тексте: блок до 520 px шириной (`.dv-photo`), в полосе из трёх — до ~320 px. */
+const PHOTO = {
+  main: { display: 520, sizes: '(min-width: 600px) 520px, calc(100vw - 40px)' },
+  strip: { display: 320, sizes: '(min-width: 1024px) 320px, (min-width: 600px) 33vw, 50vw' },
+};
+
+async function photo(key: string, alt: string, caption = '', kind: keyof typeof PHOTO = 'main'): Promise<string> {
   const src = img(key)!;
-  const o = await getImage({ src, width: Math.min(w, src.width), format: 'webp' });
-  const o2 = await getImage({ src, width: Math.min(w * 2, src.width), format: 'webp' });
-  const h = Math.round((o.attributes.width as number) * src.height / src.width);
-  return `<figure class="dv-photo"><img src="${o.src}" srcset="${o.src} 1x, ${o2.src} 2x" width="${o.attributes.width}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
+  const { display, sizes } = PHOTO[kind];
+  const imgs = await Promise.all(photoWidths(display, src.width).map((w) => getImage({ src, width: w, format: 'webp' })));
+  const first = imgs[0];
+  const w = first.attributes.width as number;
+  const h = Math.round(w * src.height / src.width);
+  const srcset = imgs.map((o) => `${o.src} ${o.attributes.width}w`).join(', ');
+  // draggable=false и data-protect (на .dv-main) — защита от «Сохранить картинку как» (владелец 10.12.2026)
+  return `<figure class="dv-photo"><img src="${first.src}" srcset="${srcset}" sizes="${sizes}" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async" draggable="false">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 }
 
 async function techStrip(): Promise<string> {
@@ -25,7 +42,7 @@ async function techStrip(): Promise<string> {
     ['dovidnyk/dtf-prizvyshcha-na-kofrakh-na-zmiitsi.jpg', 'DTF-друк: однаковий принт і різні прізвища на чорних кофтах', 'DTF — повний колір і персоналізація'],
     ['dovidnyk/vyshyvka-monohrama-chervona-na-rozhevomu-atlasi.jpg', 'Машинна вишивка: червона монограма на рожевому атласі', 'Вишивка — зображення нитками, рельєф стібків'],
   ];
-  const figs = await Promise.all(items.map(([k, a, c]) => photo(k, a, c, 420)));
+  const figs = await Promise.all(items.map(([k, a, c]) => photo(k, a, c, 'strip')));
   return `<div class="dv-strip">${figs.join('')}</div>`;
 }
 

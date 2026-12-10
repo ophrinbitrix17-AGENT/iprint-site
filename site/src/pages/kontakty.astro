@@ -14,7 +14,7 @@ const rows = [
   { label: p.labels.phone, value: site.phoneDisplay, href: `tel:${site.phone}`, icon: 'phone' },
   { label: p.labels.email, value: site.email, href: `mailto:${site.email}`, icon: 'mail' },
   site.telegram ? { label: p.labels.telegram, value: String(site.telegram).replace(/^https?:\/\/t\.me\//, '@'), href: site.telegram, icon: 'telegram' } : null,
-  site.instagram ? { label: p.labels.instagram, value: 'Instagram', href: site.instagram, icon: 'instagram' } : null,
+  site.instagram ? { label: p.labels.instagram, value: String(site.instagram).replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, ''), href: site.instagram, icon: 'instagram' } : null,
 ].filter(Boolean) as Row[];
 const address = site.address ?? `${site.city}, ${site.countryName}`;
 ---

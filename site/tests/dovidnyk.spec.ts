@@ -64,6 +64,7 @@ test.describe('Довідник', () => {
   });
 
   test('фото Довідника загрузились и имеют alt', async ({ page }) => {
+    test.setTimeout(120_000);   // 9 разделов, ~45 фото; на iPhone (DPR 3) грузятся варианты до 1040–1200 px
     for (const p of SECTIONS) {
       await page.goto(p);
       const imgs = page.locator('.dv-main img');
