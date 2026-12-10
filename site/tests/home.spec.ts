@@ -222,6 +222,7 @@ test.describe('Главная', () => {
   });
 
   test('скриншоты для визуальной проверки (обе темы)', async ({ page }, info) => {
+    test.slow();   // полностраничные снимки в двух темах; WebKit на этой машине не укладывается в 30 с (10.12)
     for (const theme of ['light', 'dark']) {
       await page.goto('/');
       await setTheme(page, theme);
@@ -252,4 +253,23 @@ test.describe('плашка «сайт переїхав» (редирект со
     await page.goto('/kontakty/?utm_source=happy.iprint.od.ua');
     await expect(page.locator('[data-moved]')).toHaveCount(0);   // закрыта — в этой сессии больше не показываем
   });
+});
+
+// 10.12.2026 (владелец): на ноутбуках первый экран заканчивается под заголовком «Виробництво без зайвих ризиків» —
+// заголовок виден целиком, цифры 01–04 не торчат снизу (блок не выглядит оборванным).
+test.describe('первый экран на ноутбуках', () => {
+  for (const [w, h] of [[1359, 603], [1366, 657], [1366, 768], [1093, 530], [1440, 760], [1536, 730], [1280, 800], [1920, 950]]) {
+    test(`${w}×${h}: заголовок раздела виден, цифры — за краем`, async ({ page, isMobile }) => {
+      test.skip(!!isMobile, 'только компьютер');
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto('/');
+      const m = await page.evaluate(() => {
+        const t = document.querySelector('#perevahy-title')!.getBoundingClientRect();
+        const n = document.querySelector('.perevahy__item')!.getBoundingClientRect();
+        return { titleBottom: t.bottom, itemTop: n.top, vh: innerHeight };
+      });
+      expect(m.titleBottom, 'заголовок целиком в первом экране').toBeLessThanOrEqual(m.vh);
+      expect(m.itemTop, 'линия и цифры 01–04 — ниже края экрана').toBeGreaterThanOrEqual(m.vh - 2);
+    });
+  }
 });

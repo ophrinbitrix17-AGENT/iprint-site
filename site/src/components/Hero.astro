@@ -65,8 +65,10 @@ const photo = img(data.image);
     .hero__actions { margin-top: 12px; }
   }
   @media (min-width: 900px) {
-    /* под Hero всегда видно ≥ 200 px следующего раздела (аудит 26.11 Б7) */
-    .hero { min-height: min(calc(100svh - var(--header-h) - 200px), 760px); display: flex; align-items: center; }
+    /* первый экран заканчивается сразу под заголовком «Виробництво без зайвих ризиків»: заголовок виден целиком,
+       а цифры 01–04 — уже за краем, блок не выглядит оборванным (владелец 10.12.2026; раньше — «≥ 200 px следующего раздела», аудит 26.11).
+       --hero-peek = верхний отступ раздела + одна строка H2 (1,1 × размер) + 14 px из его нижнего отступа 28 px */
+    .hero { --hero-peek: calc(var(--section-y) + 1.1 * var(--fs-h2) + 14px); min-height: min(calc(100svh - var(--header-h) - var(--hero-peek)), 760px); display: flex; align-items: center; }
     /* фото — до правого края экрана (48 %), как было до 01.12: «зрелищность» (владелец 02.12.2026, откат правки «фото в колонке») */
     .hero__media { position: absolute; top: 0; right: 0; bottom: 0; width: 48%; aspect-ratio: auto; max-height: none; }
     .hero__media :global(img) { object-position: var(--focus-d); }
@@ -89,6 +91,7 @@ const photo = img(data.image);
     .hero__body { padding: clamp(28px, 7svh, 96px) 0; }
     .hero :global(.h1) { font-size: clamp(38px, 7.6svh, var(--fs-h1)); }   /* 7,6svh: на 1366×657 H1 в 2 строки без переноса «по-шив» (27.11) */
     :global(.hero + .section) { padding-top: clamp(40px, 8svh, 112px); }
+    .hero { --hero-peek: calc(clamp(40px, 8svh, 112px) + 1.1 * var(--fs-h2) + 14px); }
   }
   /* узкий компьютер 900–1099 (ноутбук 1366 с масштабом Windows 125–150 %): колонка текста шире, чтобы кнопка и «Що можна замовити» стояли в один ряд */
   @media (min-width: 900px) and (max-width: 1099.98px) {
