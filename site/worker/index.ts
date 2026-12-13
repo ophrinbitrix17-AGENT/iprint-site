@@ -12,6 +12,8 @@
  * Боевой режим Worker определяет по адресу запроса: переменные сборки (SITE_ENV, WORKERS_CI_BRANCH) Worker во время работы не видит.
  */
 
+import { normalizeTelegram, isTelegram, phoneDigits, telHref, MIN_PHONE_DIGITS } from '../src/lib/lead-contact';
+
 /** Боевые адреса сайта (site.json → url и www). */
 export const PROD_HOSTS = ['iprint.com.ua', 'www.iprint.com.ua'];
 
@@ -28,13 +30,13 @@ export interface Env {
 }
 
 const FILE_EXT = ['pdf', 'ai', 'eps', 'svg', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'psd', 'cdr', 'zip', 'rar', '7z', 'webp'];
-const LIMITS = { name: 80, contact: 120, comment: 1500, item: 80, items: 12, fileName: 120, page: 200 };
+const LIMITS = { name: 80, phone: 40, telegram: 64, brand: 120, comment: 1500, item: 80, items: 12, fileName: 120, page: 200 };
 const MIN_FILL_MS = 2500;            // быстрее человек форму не заполнит
 const TG_TIMEOUT_MS = 15_000;
 const TG_FILE_TIMEOUT_MS = 60_000;   // загрузка файла до 20 МБ
 
-type Lead = { name: string; contact: string; needs: string[]; qty: string; comment: string; page: string; file: File | null };
-type ErrorCode = 'required' | 'consent' | 'contact-short' | 'file-size' | 'file-type' | 'captcha' | 'rate' | 'origin' | 'format' | 'too-large' | 'delivery';
+type Lead = { name: string; phone: string; phoneRaw?: boolean; telegram: string; brand: string; needs: string[]; qty: string; comment: string; page: string; file: File | null };
+type ErrorCode = 'required' | 'consent' | 'contact-required' | 'phone-short' | 'telegram' | 'qty' | 'file-size' | 'file-type' | 'captcha' | 'rate' | 'origin' | 'format' | 'too-large' | 'delivery';
 type Result = { ok: true; test?: boolean; fileFailed?: boolean } | { ok: false; error: ErrorCode; field?: string };
 
 export default {
@@ -94,16 +96,30 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
 
   const lead: Lead = {
     name: str(form.get('name')).slice(0, LIMITS.name),
-    contact: str(form.get('contact')).slice(0, LIMITS.contact),
+    phone: str(form.get('phone')).slice(0, LIMITS.phone),
+    telegram: normalizeTelegram(str(form.get('telegram')).slice(0, LIMITS.telegram)),
+    brand: str(form.get('brand')).slice(0, LIMITS.brand),
     needs: form.getAll('needs').map(str).filter(Boolean).slice(0, LIMITS.items).map((s) => s.slice(0, LIMITS.item)),
     qty: str(form.get('qty')).slice(0, LIMITS.item),
     comment: str(form.get('comment')).slice(0, LIMITS.comment),
     page: (req.headers.get('referer') ?? '').slice(0, LIMITS.page),
     file: null,
   };
+  // Переходный период: старая форма из кэша браузера присылает одно поле «contact» — разбираем его сами
+  const legacy = str(form.get('contact'));
+  const isLegacy = !lead.phone && !lead.telegram && Boolean(legacy);
+  if (isLegacy) {
+    const tgName = normalizeTelegram(legacy.slice(0, LIMITS.telegram));
+    if (isTelegram(tgName)) lead.telegram = tgName;   // ник начинается с буквы — номер (0939013050) сюда не попадёт
+    else { lead.phone = legacy.slice(0, LIMITS.phone); if (phoneDigits(lead.phone) < MIN_PHONE_DIGITS) lead.phoneRaw = true; }
+  }
   if (!lead.name) return respond({ ok: false, error: 'required', field: 'name' }, 400);
-  if (!lead.contact) return respond({ ok: false, error: 'required', field: 'contact' }, 400);
-  if (lead.contact.replace(/[^\p{L}\p{N}]/gu, '').length < 4) return respond({ ok: false, error: 'contact-short', field: 'contact' }, 400);
+  // Контакт: хотя бы телефон или Telegram (план 22, п. 11)
+  if (!lead.phone && !lead.telegram) return respond({ ok: false, error: 'contact-required', field: 'contact' }, 400);
+  if (lead.telegram && !isTelegram(lead.telegram)) return respond({ ok: false, error: 'telegram', field: 'telegram' }, 400);
+  if (lead.phone && !lead.phoneRaw && phoneDigits(lead.phone) < MIN_PHONE_DIGITS) return respond({ ok: false, error: 'phone-short', field: 'phone' }, 400);
+  // старая форма поля «Тираж» как обязательного не знала — её заявку принимаем и без него
+  if (!lead.qty && !isLegacy) return respond({ ok: false, error: 'qty', field: 'qty' }, 400);
   // Согласие с Политикой конфиденциальности и обработкой персональных данных — обязательно
   if (!str(form.get('consent'))) return respond({ ok: false, error: 'consent', field: 'consent' }, 400);
 
@@ -125,14 +141,16 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
     }
     // Превью: тестовый режим. В лог — без персональных данных.
     console.log('[lead:test-mode]', JSON.stringify({
-      nameLen: lead.name.length, contactLen: lead.contact.length, needs: lead.needs.length,
+      nameLen: lead.name.length, phone: Boolean(lead.phone), telegram: Boolean(lead.telegram), brandLen: lead.brand.length, needs: lead.needs.length,
       qty: Boolean(lead.qty), commentLen: lead.comment.length, file: lead.file ? lead.file.size : 0,
     }));
     return respond({ ok: true, test: true });
   }
 
+  const send = (telLink: boolean) => tg(env, 'sendMessage', jsonBody({ chat_id: env.TELEGRAM_CHAT_ID, text: formatLead(lead, telLink), parse_mode: 'HTML', disable_web_page_preview: true }));
   try {
-    await tg(env, 'sendMessage', jsonBody({ chat_id: env.TELEGRAM_CHAT_ID, text: formatLead(lead), parse_mode: 'HTML', disable_web_page_preview: true }));
+    // Если Telegram не примет ссылку tel: (400) — повторяем без неё: номер остаётся текстом, приложение Telegram само делает его кликабельным.
+    await send(true).catch((e) => (String(e).includes(' 400') && lead.phone ? send(false) : Promise.reject(e)));
   } catch (e) {
     console.error('[lead:telegram-failed]', String(e));
     return respond({ ok: false, error: 'delivery' }, 502);
@@ -161,14 +179,16 @@ async function tg(env: Env, method: string, init: RequestInit, timeoutMs = TG_TI
 }
 
 /** Текст для Telegram: каждое поле экранируется целиком, длина держится в пределах лимита (4096) за счёт комментария. */
-export function formatLead(l: Lead): string {
+export function formatLead(l: Lead, telLink = true): string {
   const time = new Date().toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' });
   const build = (comment: string) => [
     '<b>🧾 Нова заявка з сайту iPrint</b>',
     `<b>Імʼя:</b> ${esc(l.name)}`,
-    `<b>Контакт:</b> ${esc(l.contact)}`,
+    l.phone ? `<b>Телефон:</b> ${telLink && !l.phoneRaw ? `<a href="tel:${telHref(l.phone)}">${esc(l.phone)}</a>` : esc(l.phone)}` : '',
+    l.telegram ? (isTelegram(l.telegram) ? `<b>Telegram:</b> <a href="https://t.me/${esc(l.telegram)}">@${esc(l.telegram)}</a>` : `<b>Telegram:</b> ${esc(l.telegram)}`) : '',
+    `<b>Бренд/компанія:</b> ${l.brand ? esc(l.brand) : '— не вказано'}`,
     l.needs.length ? `<b>Що потрібно:</b> ${esc(l.needs.join(', '))}` : '',
-    l.qty ? `<b>Тираж:</b> ${esc(l.qty)}` : '',
+    `<b>Тираж:</b> ${l.qty ? esc(l.qty) : '— не вказано'}`,
     comment ? `<b>Коментар:</b>\n${esc(comment)}` : '',
     l.file ? `<b>Файл:</b> ${esc(safeFileName(l.file.name))} (${(l.file.size / 1024 / 1024).toFixed(1)} МБ) — надіслано нижче` : '',
     `<i>${esc(time)}${l.page ? ' · ' + esc(l.page) : ''}</i>`,

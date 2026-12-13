@@ -1,7 +1,7 @@
 // Имитация Telegram Bot API для автотестов.
 //  - хранит последние запросы (/__log);
 //  - проверяет HTML-разметку сообщений так же строго, как Telegram (битые сущности/теги → 400);
-//  - сбои по сигналу в данных: имя с «FAIL_TG» → sendMessage 500; файл «fail*.pdf» → sendDocument 500.
+//  - сбои по сигналу в данных: имя с «FAIL_TG» → sendMessage 500; имя с «NO_TEL» + ссылка tel: → 400; файл «fail*.pdf» → sendDocument 500.
 import http from 'node:http';
 const log = [];
 
@@ -29,6 +29,7 @@ http.createServer((req, res) => {
     if (method === 'sendMessage') {
       const data = JSON.parse(body);
       if (data.text.includes('FAIL_TG')) return fail(500, 'simulated failure');
+      if (data.text.includes('NO_TEL') && data.text.includes('href="tel:')) return fail(400, 'Bad Request: unsupported URL protocol');   // на случай, если Telegram не примет tel:
       if (data.parse_mode === 'HTML' && !htmlValid(data.text)) return fail(400, "Bad Request: can't parse entities");
     }
     if (method === 'sendDocument' && /filename="fail[^"]*"/.test(body)) return fail(500, 'simulated file failure');

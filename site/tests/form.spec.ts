@@ -21,12 +21,17 @@ test.beforeEach(async ({ page }) => {
 });
 const humanTime = (page: Page) => page.evaluate(() => { (window as unknown as { __skew: number }).__skew = 10_000; });
 
-async function fillBasic(page: Page, name: string, contact = '0939013050') {
+// контакт: строка с «@» или буквами — Telegram, иначе — телефон; тираж обязателен (выбирается первый вариант, если не указан)
+async function fillBasic(page: Page, name: string, contact = '0939013050', qty = '10–50') {
   await page.goto('/#zapyt');
   await page.fill('#lead-name', name);
-  await page.fill('#lead-contact', contact);
+  if (/[A-Za-z@_]/.test(contact)) await page.fill('#lead-telegram', contact);
+  else await page.fill('#lead-phone', contact);
+  if (qty) await page.locator('.chip', { hasText: qty }).click();
   await page.locator('#lead-consent').check();
 }
+// обязательные поля для прямого запроса к обработчику
+const BASE = { phone: '0939013050', qty: '10–50' };
 
 test.describe('Форма заявки', () => {
   test('пустая отправка: ошибки у обязательных полей, красная рамка, фокус на первом', async ({ page }) => {
@@ -35,6 +40,10 @@ test.describe('Форма заявки', () => {
     await page.locator('.lead-form__submit').click();
     await expect(page.locator('#lead-name-err')).toBeVisible();
     await expect(page.locator('#lead-contact-err')).toBeVisible();
+    await expect(page.locator('#lead-contact-err')).toHaveText('Вкажіть телефон або Telegram.');
+    await expect(page.locator('#lead-phone')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#lead-telegram')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#lead-qty-err')).toBeVisible();
     await expect(page.locator('#lead-consent-err')).toBeVisible();
     await expect(page.locator('#lead-name')).toBeFocused();
     await expect(page.locator('#lead-name')).toHaveAttribute('aria-invalid', 'true');
@@ -46,9 +55,9 @@ test.describe('Форма заявки', () => {
 
   test('заявка уходит в Telegram с нужными полями, пользователь видит «Дякуємо»', async ({ page }) => {
     const name = uid();
-    await fillBasic(page, name, '@iprint_test');
+    await fillBasic(page, name, '@iprint_test', '51–200');
+    await page.fill('#lead-brand', 'Бренд <Тест>');
     await page.locator('.chip', { hasText: 'Нанесення на ваш одяг' }).click();
-    await page.locator('.chip', { hasText: '51–200' }).click();
     await page.fill('#lead-comment', 'худі, принт на спині <b>тест</b> & ще');
     await humanTime(page);
     await page.locator('.lead-form__submit').click();
@@ -57,7 +66,9 @@ test.describe('Форма заявки', () => {
     expect(msg, 'сообщение дошло до Telegram').toBeTruthy();
     const body = JSON.parse(msg!.body);
     expect(body.chat_id).toBe('100');
-    expect(body.text).toContain('@iprint_test');
+    expect(body.text).toContain('<a href="https://t.me/iprint_test">@iprint_test</a>');   // только Telegram — заявка проходит, ник ссылкой
+    expect(body.text).not.toContain('Телефон:');
+    expect(body.text).toContain('Бренд/компанія:</b> Бренд &lt;Тест&gt;');
     expect(body.text).toContain('Нанесення на ваш одяг');
     expect(body.text).toContain('51–200');
     expect(body.text).toContain('&lt;b&gt;тест&lt;/b&gt; &amp; ще');   // HTML пользователя экранирован
@@ -133,7 +144,8 @@ test.describe('Форма заявки', () => {
     const page = await ctx.newPage();
     await page.goto('/#zapyt');
     await page.fill('#lead-name', uid());
-    await page.fill('#lead-contact', '0939013050');
+    await page.fill('#lead-phone', '0939013050');
+    await page.locator('.chip', { hasText: '10–50' }).click();
     await page.locator('#lead-consent').check();
     await page.locator('.lead-form__submit').click();
     await expect(page).toHaveURL(/\/dyakuyemo\/$/);
@@ -144,12 +156,17 @@ test.describe('Форма заявки', () => {
     await page.locator('.lead-form__submit').click();               // пустая форма: браузер сам не отправляет (required), остаёмся на странице
     await expect(page).toHaveURL(/#zapyt$/);
     // ошибка на сервере без JS (например, нет согласия) → отдельная страница ошибки
-    const res = await ctx.request.post('/api/lead', { multipart: { name: uid(), contact: '0939013050' }, maxRedirects: 0 });
+    const res = await ctx.request.post('/api/lead', { multipart: { name: uid(), ...BASE }, maxRedirects: 0 });
     expect(res.status()).toBe(303);
     expect(res.headers()['location']).toMatch(/\/pomylka\/$/);
     await page.goto(res.headers()['location']);
     await expect(page.locator('h1')).toContainText('не вдалося');
     await expect(page.locator('main')).toContainText('згоду');
+    await expect(page.locator('main')).toContainText('телефон або Telegram');
+    // без JS ни телефона, ни Telegram — сервер не принимает, та же страница ошибки
+    const noContact = await ctx.request.post('/api/lead', { multipart: { name: uid(), qty: '10–50', consent: '1' }, maxRedirects: 0 });
+    expect(noContact.status()).toBe(303);
+    expect(noContact.headers()['location']).toMatch(/\/pomylka\/$/);
     await ctx.close();
   });
 
@@ -162,7 +179,8 @@ test.describe('Форма заявки', () => {
     await expect(page.getByLabel(/Погоджуюсь з Політикою конфіденційності та обробкою моїх персональних даних/)).toHaveCount(1);
     await expect(page.locator('label[for="lead-consent"] a')).toHaveAttribute('href', '/polityka-konfidentsiinosti/');
     await page.fill('#lead-name', uid());
-    await page.fill('#lead-contact', '0939013050');
+    await page.fill('#lead-phone', '0939013050');
+    await page.locator('.chip', { hasText: '10–50' }).click();
     await humanTime(page);
     await page.locator('.lead-form__submit').click();
     await expect(page.locator('#lead-consent-err')).toBeVisible();
@@ -176,7 +194,7 @@ test.describe('Форма заявки', () => {
 
   test('обработчик без согласия отвечает 400 и ничего не отправляет в Telegram', async ({ request }) => {
     const name = uid();
-    const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, contact: '0939013050' } });
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, ...BASE } });
     expect(r.status()).toBe(400);
     expect(await r.json()).toMatchObject({ ok: false, error: 'consent', field: 'consent' });
     const log = await (await request.get(`${MOCK}/__log`)).json() as { body: string }[];
@@ -184,7 +202,7 @@ test.describe('Форма заявки', () => {
   });
 
   test('боевой сайт без токена Telegram — ошибка 502, а не «тестовый режим»; клиент видит ошибку', async ({ page, request }) => {
-    const r = await request.post('/api/lead', { headers: { accept: 'application/json', 'x-lead-test': 'prod-no-telegram' }, multipart: { name: uid(), contact: '0939013050', consent: '1' } });
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json', 'x-lead-test': 'prod-no-telegram' }, multipart: { name: uid(), ...BASE, consent: '1' } });
     expect(r.status()).toBe(502);
     expect(await r.json()).toMatchObject({ ok: false, error: 'delivery' });
     // в браузере — та же ошибка, что и при сбое Telegram
@@ -196,6 +214,123 @@ test.describe('Форма заявки', () => {
     await expect(page.locator('[data-lead-status]')).toHaveClass(/--err/);
   });
 
+  test('контакт: пустые оба поля — одна ошибка под парой, связана с обоими полями; ввод убирает ошибку', async ({ page }) => {
+    await fillBasic(page, uid(), '0939013050');
+    await page.fill('#lead-phone', '');
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    const err = page.locator('#lead-contact-err');
+    await expect(err).toHaveText('Вкажіть телефон або Telegram.');
+    await expect(page.locator('.field__err:visible')).toHaveCount(1);
+    for (const id of ['#lead-phone', '#lead-telegram']) {
+      await expect(page.locator(id)).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.locator(id)).toHaveAttribute('aria-describedby', /lead-contact-err/);
+    }
+    await expect(page.locator('#lead-phone')).toBeFocused();
+    await expect(page.locator('[data-lead-status]')).toBeEmpty();
+    await page.fill('#lead-telegram', 'iprint');
+    await expect(err).toBeHidden();
+    // поля подписаны: тип телефона, подсказка Telegram
+    await expect(page.getByLabel('Телефон', { exact: true })).toHaveAttribute('type', 'tel');
+    await expect(page.locator('#lead-phone')).toHaveAttribute('inputmode', 'tel');
+    await expect(page.locator('#lead-telegram')).toHaveAttribute('placeholder', '@імʼя користувача');
+    await expect(page.locator('#lead-telegram')).toHaveAttribute('autocomplete', 'off');
+  });
+
+  test('неверное имя пользователя Telegram — ошибка в браузере и в обработчике', async ({ page, request }) => {
+    await fillBasic(page, uid(), '@ab');
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('#lead-contact-err')).toContainText('Перевірте імʼя користувача Telegram');
+    await expect(page.locator('#lead-telegram')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#lead-phone')).toHaveAttribute('aria-invalid', 'false');
+    await expect(page.locator('#lead-telegram')).toBeFocused();
+    for (const telegram of ['ab', 'імʼя_кирилицею', 'a'.repeat(33), 'user-name', '0939013050', '_iprint']) {
+      const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name: uid(), telegram, qty: '10–50', consent: '1' } });
+      expect(r.status(), telegram).toBe(400);
+      expect(await r.json()).toMatchObject({ ok: false, error: 'telegram', field: 'telegram' });
+    }
+    // номер, введённый в поле Telegram (только цифры), — ошибка и в браузере
+    await page.fill('#lead-telegram', '0939013050');
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('#lead-contact-err')).toContainText('починається з латинської літери');
+    await expect(page.locator('#lead-telegram')).toHaveAttribute('aria-invalid', 'true');
+    // «@» и пробелы по краям обработчик убирает сам
+    const ok = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name: uid(), telegram: ' @iprint_ok ', qty: '10–50', consent: '1' } });
+    expect((await ok.json()).ok).toBe(true);
+  });
+
+  test('обработчик: без контакта и без тиража — 400, в Telegram ничего', async ({ request }) => {
+    const name = uid();
+    const a = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, qty: '10–50', consent: '1' } });
+    expect(a.status()).toBe(400);
+    expect(await a.json()).toMatchObject({ ok: false, error: 'contact-required', field: 'contact' });
+    const b = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, phone: '0939013050', consent: '1' } });
+    expect(b.status()).toBe(400);
+    expect(await b.json()).toMatchObject({ ok: false, error: 'qty', field: 'qty' });
+    const log = await (await request.get(`${MOCK}/__log`)).json() as { body: string }[];
+    expect(log.some((m) => m.body.includes(name))).toBe(false);
+  });
+
+  test('тираж обязателен: без выбора — ошибка у группы и фокус на первом варианте; подсказка про минимум', async ({ page }) => {
+    await fillBasic(page, uid(), '0939013050', '');
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('#lead-qty-err')).toHaveText('Оберіть орієнтовний тираж.');
+    await expect(page.locator('#lead-qty')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('[name="qty"]').first()).toBeFocused();
+    await expect(page.locator('#lead-qty-hint')).toHaveText('Від 10 одиниць (пошиття — від 20).');
+    await expect(page.locator('[name="qty"]')).toHaveCount(5);
+    await expect(page.locator('.chip', { hasText: 'Ще не знаю' })).toHaveCount(0);
+    await page.locator('.chip', { hasText: 'Ще уточнюємо (від 10)' }).click();
+    await expect(page.locator('#lead-qty-err')).toBeHidden();
+  });
+
+  test('телефон в уведомлении — ссылкой tel:, Telegram — ссылкой t.me; если tel: не принят — номер текстом', async ({ page, request, browserName }) => {
+    test.skip(browserName !== 'chromium', 'одним движком');
+    const name = uid();
+    await fillBasic(page, name, '093 901 30 50');
+    await page.fill('#lead-telegram', 'https://t.me/iprint_link');
+    await humanTime(page);
+    await page.locator('.lead-form__submit').click();
+    await expect(page.locator('[data-lead-status]')).toContainText('Дякуємо');
+    const text = JSON.parse((await telegramLog(page)).find((m) => m.method === 'sendMessage' && m.body.includes(name))!.body).text as string;
+    expect(text).toContain('<b>Телефон:</b> <a href="tel:+380939013050">093 901 30 50</a>');
+    expect(text).toContain('<b>Telegram:</b> <a href="https://t.me/iprint_link">@iprint_link</a>');
+    expect(text).toContain('<b>Бренд/компанія:</b> — не вказано');
+    expect(text).toContain('<b>Тираж:</b> 10–50');
+    // запасной путь: Telegram отверг tel: → сообщение уходит без ссылки, заявка не теряется
+    const n2 = uid('NO_TEL');
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name: n2, phone: '+38 093 901 30 50', qty: '51–200', consent: '1' } });
+    expect((await r.json()).ok).toBe(true);
+    const t2 = JSON.parse((await telegramLog(page)).find((m) => m.method === 'sendMessage' && m.body.includes(n2))!.body).text as string;
+    expect(t2).toContain('<b>Телефон:</b> +38 093 901 30 50');
+  });
+
+  test('старая форма из кэша (одно поле contact) — разбирается в Telegram, телефон или текст', async ({ request }) => {
+    const cases: [string, string][] = [
+      ['@old_form_user', '<b>Telegram:</b> <a href="https://t.me/old_form_user">@old_form_user</a>'],
+      ['093 901 30 50', '<b>Телефон:</b> <a href="tel:+380939013050">093 901 30 50</a>'],
+      ['пишіть <ab>', '<b>Телефон:</b> пишіть &lt;ab&gt;'],
+    ];
+    for (const [contact, expected] of cases) {
+      const name = uid();
+      const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, contact, qty: '10–50', consent: '1' } });
+      expect((await r.json()).ok, contact).toBe(true);
+      const log = await (await request.get(`${MOCK}/__log`)).json() as { method: string; body: string }[];
+      const text = JSON.parse(log.find((m) => m.method === 'sendMessage' && m.body.includes(name))!.body).text as string;
+      expect(text, contact).toContain(expected);
+    }
+    // старая форма без тиража — принимается, в уведомлении «— не вказано»; новая форма без тиража — по-прежнему ошибка
+    const name = uid();
+    const r = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name, contact: '0939013050', consent: '1' } });
+    expect((await r.json()).ok).toBe(true);
+    const log = await (await request.get(`${MOCK}/__log`)).json() as { method: string; body: string }[];
+    expect(JSON.parse(log.find((m) => m.method === 'sendMessage' && m.body.includes(name))!.body).text).toContain('<b>Тираж:</b> — не вказано');
+    const fresh = await request.post('/api/lead', { headers: { accept: 'application/json' }, multipart: { name: uid(), phone: '0939013050', consent: '1' } });
+    expect(await fresh.json()).toMatchObject({ ok: false, error: 'qty', field: 'qty' });
+  });
+
   test('боевые адреса в обработчике совпадают с адресом сайта', () => {
     const site = JSON.parse(fs.readFileSync('src/content/site.json', 'utf8'));
     const host = new URL(site.url).hostname;
@@ -205,7 +340,7 @@ test.describe('Форма заявки', () => {
 
   test('чужой или «null» Origin — отказ, без падения обработчика', async ({ request }) => {
     for (const origin of ['https://evil.example', 'null']) {
-      const r = await request.post('/api/lead', { headers: { origin, accept: 'application/json' }, multipart: { name: 'a', contact: '0939013050' } });
+      const r = await request.post('/api/lead', { headers: { origin, accept: 'application/json' }, multipart: { name: 'a', ...BASE } });
       expect(r.status()).toBe(403);
       expect((await r.json()).error).toBe('origin');
     }
