@@ -63,13 +63,12 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
   </fieldset>
 
   <fieldset class="field chips" id="lead-qty" role="radiogroup" aria-required="true" aria-describedby="lead-qty-hint lead-qty-err">
-    <legend>{f.qty.label} <span aria-hidden="true">*</span></legend>
+    <legend>{f.qty.label} <span aria-hidden="true">*</span> <span class="field__note" id="lead-qty-hint">({f.qty.hint})</span></legend>
     <div class="chips__list chips__list--short">
       {f.qty.options.map((q) => (
         <label class="chip"><input type="radio" name="qty" value={q} required /><span>{q}</span></label>
       ))}
     </div>
-    <p class="field__hint" id="lead-qty-hint">{f.qty.hint}</p>
     <p class="field__err" id="lead-qty-err" hidden></p>
   </fieldset>
 
@@ -283,4 +282,5 @@ const fill = (s: string) => s.replace('{max}', String(maxMb)).replace('{formats}
     .chips__list { display: flex; flex-wrap: wrap; }
     .chip span { width: auto; border-radius: 999px; }
   }
+  .field__note { font-weight: var(--fw-medium); color: var(--muted); font-size: var(--fs-small); }
 </style>

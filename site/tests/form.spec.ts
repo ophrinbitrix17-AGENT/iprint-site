@@ -279,10 +279,11 @@ test.describe('Форма заявки', () => {
     await expect(page.locator('#lead-qty-err')).toHaveText('Оберіть орієнтовний тираж.');
     await expect(page.locator('#lead-qty')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('[name="qty"]').first()).toBeFocused();
-    await expect(page.locator('#lead-qty-hint')).toHaveText('Від 10 одиниць (пошиття — від 20).');
-    await expect(page.locator('[name="qty"]')).toHaveCount(5);
+    await expect(page.locator('#lead-qty-hint')).toHaveText('(друк і вишивка — від 10 одиниць, пошиття — від 20)');
+    await expect(page.locator('[name="qty"]')).toHaveCount(4);
+    await expect(page.locator('.chip', { hasText: 'уточнюємо' })).toHaveCount(0);
     await expect(page.locator('.chip', { hasText: 'Ще не знаю' })).toHaveCount(0);
-    await page.locator('.chip', { hasText: 'Ще уточнюємо (від 10)' }).click();
+    await page.locator('.chip', { hasText: '10–50' }).click();
     await expect(page.locator('#lead-qty-err')).toBeHidden();
   });
 
