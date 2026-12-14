@@ -283,6 +283,12 @@ const curLabel = curSection ? curSection.nav : current === 'slovnyk' ? meta.slov
   .dv-table tbody tr { transition: background var(--t-fast) var(--ease); }
   .dv-table tbody tr:hover td { background: var(--bg); }
   @media (max-width: 699px) { .dv-table table { min-width: 560px; } }
+  /* Таблицы из двух колонок («параметр — значення») на телефоне помещаются целиком, без прокрутки вбок
+     (ревью макетов 15.12, Б-1): ширину 560 px держат только таблицы с 3+ колонками. */
+  @media (max-width: 699px) {
+    .dv-table table:not(:has(tr > :nth-child(3))) { min-width: 0; }
+    .dv-table table:not(:has(tr > :nth-child(3))) tbody th { min-width: 0; width: 38%; }
+  }
 
   .dv-see { margin-top: 18px !important; }
   .dv-see__label { font-size: var(--fs-small); color: var(--muted); font-weight: var(--fw-semi); margin-bottom: 6px; }
